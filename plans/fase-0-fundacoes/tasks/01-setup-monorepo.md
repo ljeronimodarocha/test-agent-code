@@ -1,7 +1,7 @@
 # Task 01 — Setup do mono-repo
 
 **Plano:** `plans/fase-0-fundacoes/plano.md`
-**Status:** em-andamento
+**Status:** concluída
 **Dependências:** —
 
 ## Objetivo
@@ -24,4 +24,11 @@ Criar a estrutura base do mono-repo com um módulo por serviço (build unificado
 
 ## Notas
 
-ADR-008 (mono-repo inicial). Decidir Maven vs Gradle e registrar em `docs/discussoes.md` se houver dúvida.
+ADR-008 (mono-repo inicial). Build tool decidido: **Maven** (registrado em `docs/discussoes.md` D-006).
+
+**Execução (concluída):**
+- JDK 21 (Temurin 21.0.13.1) + Maven 3.9.16 instalados em `.tools/` (gitignored); ambiente via `source .tools/env.sh`.
+- Mono-repo Maven criado: POM raiz (`spring-boot-starter-parent` 3.3.5, Java 21) + 7 módulos (`auth`, `catalog`, `cart`, `order`, `payment`, `notification`, `gateway`), cada um com app Spring Boot mínima.
+- `mvn -B compile` → **BUILD SUCCESS** (root + 7 módulos).
+- Git inicializado + `.gitignore` (ignora `.tools/` e `target/`) + commit inicial.
+- `README.md` na raiz aponta para `AGENTS.md`.

@@ -18,7 +18,7 @@ Montar a base de infra e validar os padrões que todos os serviços usarão (gRP
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Setup do mono-repo](tasks/01-setup-monorepo.md) | — | pendente |
+| 01 | [Setup do mono-repo](tasks/01-setup-monorepo.md) | — | **concluída** |
 | 02 | [Infra Docker Compose](tasks/02-infra-docker-compose.md) | 01 | pendente |
 | 03 | [Lab gRPC](tasks/03-lab-grpc.md) | 01 | pendente |
 | 04 | [Lab JWT](tasks/04-lab-jwt.md) | 01 | pendente |
