@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.cart.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -6,10 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Instant;
 
 /** Carrinho por usuario. Tabela: carts. */
 @Entity
@@ -23,9 +21,8 @@ public class Cart {
     @Column(name = "user_id", nullable = false, unique = true)
     private Long userId;
 
-    /** Itens carregados pelo service (CartRepository por cart_id). */
-    @Transient
-    private List<CartItem> items = new ArrayList<>();
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt = Instant.now();
 
     public Cart() {
     }
@@ -42,11 +39,11 @@ public class Cart {
         return userId;
     }
 
-    public List<CartItem> getItems() {
-        return items;
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 
-    public void setItems(List<CartItem> items) {
-        this.items = items;
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

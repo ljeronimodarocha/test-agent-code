@@ -1,6 +1,6 @@
-package com.estudo.monolith.repo;
+package com.estudo.cart.repo;
 
-import com.estudo.monolith.domain.CartItem;
+import com.estudo.cart.domain.CartItem;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

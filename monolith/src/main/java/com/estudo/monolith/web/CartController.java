@@ -1,7 +1,7 @@
 package com.estudo.monolith.web;
 
-import com.estudo.monolith.domain.Cart;
 import com.estudo.monolith.service.CartService;
+import com.estudo.monolith.service.CartService.CartView;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,7 +11,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Carrinho do usuario autenticado (userId vem do token via AuthFilter). */
+/**
+ * Carrinho do usuario autenticado (userId vem do token via AuthFilter).
+ * Delegado ao cart-service via gRPC (Fase 3 / Task 01).
+ */
 @RestController
 @RequestMapping("/cart")
 public class CartController {
@@ -26,22 +29,22 @@ public class CartController {
     }
 
     @GetMapping
-    public Cart get(HttpServletRequest request) {
+    public CartView get(HttpServletRequest request) {
         return cartService.get(userId(request));
     }
 
     @PostMapping("/items")
-    public Cart add(HttpServletRequest request, @RequestBody CartItemRequest body) {
+    public CartView add(HttpServletRequest request, @RequestBody CartItemRequest body) {
         return cartService.add(userId(request), body.productId(), body.quantity());
     }
 
     @DeleteMapping("/items/{productId}")
-    public Cart remove(HttpServletRequest request, @PathVariable long productId) {
+    public CartView remove(HttpServletRequest request, @PathVariable long productId) {
         return cartService.remove(userId(request), productId);
     }
 
     @DeleteMapping
-    public Cart clear(HttpServletRequest request) {
+    public CartView clear(HttpServletRequest request) {
         return cartService.clear(userId(request));
     }
 

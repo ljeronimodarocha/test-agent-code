@@ -90,8 +90,28 @@ services:
       timeout: 5s
       retries: 5
 
+  # ADR-004: cart-service (Fase 3 / Task 01).
+  postgres-cart:
+    image: postgres:16
+    container_name: estudo-postgres-cart
+    ports:
+      - "5435:5432"
+    environment:
+      POSTGRES_USER: estudo
+      POSTGRES_PASSWORD: estudo
+      POSTGRES_DB: cart_db
+    volumes:
+      - postgres-cart-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudo -d cart_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   rabbitmq-data:
   postgres-data:
   postgres-auth-data:
   postgres-catalog-data:
+  postgres-cart-data:

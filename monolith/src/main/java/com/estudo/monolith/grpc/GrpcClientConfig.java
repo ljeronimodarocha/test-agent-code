@@ -1,6 +1,7 @@
 package com.estudo.monolith.grpc;
 
 import com.estudo.auth.grpc.AuthServiceGrpc;
+import com.estudo.cart.grpc.CartServiceGrpc;
 import com.estudo.catalog.grpc.CatalogServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -9,23 +10,17 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Cliente gRPC do monolito para os servicos extraidos (ADR-002).
- * Fase 2: auth-service (9090) e catalog-service (9091). O deadline eh
- * aplicado POR CHAMADA nos services (descoberta da Task 01).
+ * Fase 2/3: auth (9090), catalog (9091) e cart (9092). O deadline eh
+ * aplicado POR CHAMADA nos services (descoberta das tasks anteriores).
  */
 @Configuration
 public class GrpcClientConfig {
 
-    public static final String AUTH_SERVICE_ADDRESS = "localhost";
-    public static final int AUTH_SERVICE_PORT = 9090;
-    public static final String CATALOG_SERVICE_ADDRESS = "localhost";
-    public static final int CATALOG_SERVICE_PORT = 9091;
     public static final long DEADLINE_SECONDS = 2;
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel authChannel() {
-        return ManagedChannelBuilder.forAddress(AUTH_SERVICE_ADDRESS, AUTH_SERVICE_PORT)
-                .usePlaintext()
-                .build();
+        return ManagedChannelBuilder.forAddress("localhost", 9090).usePlaintext().build();
     }
 
     @Bean
@@ -35,13 +30,21 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel catalogChannel() {
-        return ManagedChannelBuilder.forAddress(CATALOG_SERVICE_ADDRESS, CATALOG_SERVICE_PORT)
-                .usePlaintext()
-                .build();
+        return ManagedChannelBuilder.forAddress("localhost", 9091).usePlaintext().build();
     }
 
     @Bean
     public CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub(ManagedChannel catalogChannel) {
         return CatalogServiceGrpc.newBlockingStub(catalogChannel);
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    public ManagedChannel cartChannel() {
+        return ManagedChannelBuilder.forAddress("localhost", 9092).usePlaintext().build();
+    }
+
+    @Bean
+    public CartServiceGrpc.CartServiceBlockingStub cartStub(ManagedChannel cartChannel) {
+        return CartServiceGrpc.newBlockingStub(cartChannel);
     }
 }

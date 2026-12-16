@@ -1,10 +1,8 @@
 package com.estudo.monolith.service;
 
-import com.estudo.monolith.domain.Cart;
 import com.estudo.monolith.domain.Order;
 import com.estudo.monolith.domain.OrderEvent;
 import com.estudo.monolith.domain.OrderItem;
-import com.estudo.monolith.repo.CartItemRepository;
 import com.estudo.monolith.repo.OrderEventRepository;
 import com.estudo.monolith.repo.OrderItemRepository;
 import com.estudo.monolith.repo.OrderRepository;
@@ -13,27 +11,28 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/** Pedido + checkout: cria pedido do carrinho, cobra (payment simulado), registra eventos, notifica.
- *  Persistencia: orders + order_items + order_events + payments + notifications. */
+/**
+ * Pedido + checkout do monolito (Fase 3 / Task 01): o carrinho vem do
+ * cart-service via gRPC (CartService delega); o pedido ainda e criado localmente
+ * (order-service sai na task 02). Persistencia: orders + order_items +
+ * order_events + payments + notifications.
+ */
 @Service
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final OrderEventRepository orderEventRepository;
-    private final CartItemRepository cartItemRepository;
     private final CartService cartService;
     private final PaymentService paymentService;
     private final NotificationService notificationService;
 
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
-                        OrderEventRepository orderEventRepository, CartItemRepository cartItemRepository,
-                        CartService cartService, PaymentService paymentService,
-                        NotificationService notificationService) {
+                        OrderEventRepository orderEventRepository, CartService cartService,
+                        PaymentService paymentService, NotificationService notificationService) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderEventRepository = orderEventRepository;
-        this.cartItemRepository = cartItemRepository;
         this.cartService = cartService;
         this.paymentService = paymentService;
         this.notificationService = notificationService;
@@ -41,15 +40,15 @@ public class OrderService {
 
     @Transactional
     public Order checkout(long userId) {
-        Cart cart = cartService.get(userId);
-        if (cart.getItems().isEmpty()) {
+        var cart = cartService.get(userId);
+        if (cart.items().isEmpty()) {
             throw new IllegalArgumentException("carrinho vazio: nada para fazer checkout");
         }
 
         Order order = orderRepository.save(new Order(userId));
-        for (var item : cart.getItems()) {
-            orderItemRepository.save(new OrderItem(order.getId(), item.getProductId(),
-                    item.getName(), item.getQuantity(), item.getUnitPrice()));
+        for (var item : cart.items()) {
+            orderItemRepository.save(new OrderItem(order.getId(), item.productId(),
+                    item.name(), item.quantity(), item.unitPrice()));
         }
         order.setItems(orderItemRepository.findByOrderId(order.getId()));
 
@@ -63,7 +62,7 @@ public class OrderService {
         orderRepository.save(order);
         orderEventRepository.save(new OrderEvent(order.getId(), "CONFIRMED"));
 
-        cartItemRepository.deleteByCartId(cart.getId());
+        cartService.clear(userId); // limpa o carrinho no cart-service via gRPC
         return order;
     }
 

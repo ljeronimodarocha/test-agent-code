@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.cart.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/** Item do carrinho. Tabela: cart_items. */
+/** Item do carrinho (snapshot de nome/preço do produto). Tabela: cart_items. */
 @Entity
 @Table(name = "cart_items")
 public class CartItem {
@@ -66,9 +66,5 @@ public class CartItem {
 
     public BigDecimal getUnitPrice() {
         return unitPrice;
-    }
-
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
     }
 }
