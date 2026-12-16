@@ -35,7 +35,7 @@ Prioridades desta fase (nesta ordem):
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Organização do módulo](tasks/01-organizacao-modulo.md) | — | pendente |
+| 01 | [Organização do módulo](tasks/01-organizacao-modulo.md) | — | concluída |
 | 02 | [Legibilidade: cenários e assertions](tasks/02-legibilidade-cenarios.md) | 01 | pendente |
 | 03 | [Performance: parser cacheado e expiração determinística](tasks/03-performance-validacao.md) | 01 | pendente |
 | 04 | [Testes JUnit dos cenários](tasks/04-testes-junit.md) | 02, 03 | pendente |

@@ -1,5 +1,6 @@
 package com.estudo.jwtrlab;
 
+import com.estudo.jwtrlab.token.TokenService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
