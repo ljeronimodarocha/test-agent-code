@@ -110,6 +110,15 @@
       <artifactId>javax.annotation-api</artifactId>
       <version>1.3.2</version>
     </dependency>
+
+    <!-- Testes de contrato (Fase 5 / Task 04, D-004 opcao (b)): JUnit 5 + AssertJ.
+         Os testes sao gRPC puros (servidor localhost + client stub), sem contexto
+         Spring, entao nao sobem Postgres/RabbitMQ. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

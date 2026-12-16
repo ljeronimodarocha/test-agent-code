@@ -50,7 +50,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Pact/consumer-driven (pesado, mas real).
 - (b) Validação de `.proto` + testes de integração com stubs (mais leve).
 
-**Status:** Aberto. Decidir antes da Fase 5.
+**Status:** Fechado como **(b)**. Motivo: Pact exige broker + ferramenta de verificação de provider (pesado para o estudo); a validação do contrato via `.proto` + testes de integração in-process/localhost com stubs cobre o objetivo (detectar drift de `.proto`) com custo muito menor. Implementado na Fase 5 / Task 04 no módulo `order` (contratos críticos: order→catalog ReserveStock/ReleaseStock, order→payment Charge/Refund, order-as-server CreateOrder/GetOrder/ListOrders). Cada teste faz round-trip gRPC real (servidor localhost + client stub) E valida o descritor do `.proto` (nomes/numbers/tipos dos campos) — mudar o `.proto` quebra o teste.
 
 ---
 

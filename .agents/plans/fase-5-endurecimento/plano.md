@@ -23,7 +23,7 @@ Endurecer o sistema: health checks, retries com backoff, idempotência no paymen
 | 01 | [Health e logs](tasks/01-health-e-logs.md) | Fase 4 | concluída |
 | 02 | [Deadlines, retries e backoff](tasks/02-deadlines-retries-backoff.md) | 01 | concluída |
 | 03 | [Idempotência no payment](tasks/03-idempotencia-payment.md) | 02 | concluída |
-| 04 | [Testes de contrato](tasks/04-testes-de-contrato.md) | 02 | pendente |
+| 04 | [Testes de contrato](tasks/04-testes-de-contrato.md) | 02 | concluída |
 | 05 | [Load test no catalog](tasks/05-load-test-catalog.md) | 02 | pendente |
 
 ## Critérios de sucesso da fase
@@ -31,7 +31,7 @@ Endurecer o sistema: health checks, retries com backoff, idempotência no paymen
 - [x] Cada serviço expõe health (actuator) e loga estruturado.
 - [x] Toda chamada gRPC entre serviços tem deadline configurado.
 - [x] Retry no payment com a mesma idempotency key não duplica cobrança.
-- [ ] Testes de contrato validam os `.proto`/integração entre serviços.
+- [x] Testes de contrato validam os `.proto`/integração entre serviços.
 - [ ] Load test no catalog roda e mede latência/throughput.
 
 ## Referências
