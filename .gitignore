@@ -1,0 +1,18 @@
+# Build
+target/
+*.class
+
+# Ferramentas locais (JDK/Maven baixados em .tools/)
+.tools/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# Env / logs
+.env
+*.log

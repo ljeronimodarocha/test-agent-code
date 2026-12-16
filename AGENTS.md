@@ -1,0 +1,125 @@
+# AGENTS.md — Guia do Projeto
+
+Este arquivo orienta agentes de IA (e humanos) sobre como o projeto está organizado e como trabalhar nele. **Leia este arquivo antes de agir.**
+
+## 1. O que é este projeto
+
+Plano de estudo prático de **microsserviços**: um e-commerce simplificado (auth, catalog, cart, order, payment, notification) que começa como monólito e é extraído gradualmente para microsserviços.
+
+O repositório é **documentação-first**: o código emerge das tasks dos planos. Toda informação tem um lugar definido abaixo — não espalhe documentação avulsa.
+
+**Stack-alvo (decisões fechadas — ver `docs/decisoes-tecnicas.md`):**
+- Java 21 + Spring Boot 3
+- gRPC entre serviços (síncrono), RabbitMQ (eventos assíncronos)
+- Postgres por serviço + Flyway
+- JWT validado no gateway, propagado nos metadados gRPC
+- Notificações simuladas (log/console), com DLQ e retry/backoff
+
+## 2. Mapa da informação
+
+| Caminho | Conteúdo | Quando usar |
+|---|---|---|
+| `ROADMAP.md` | Plano mestre — fonte da verdade das decisões fechadas | Consultar antes de duvidar de qualquer coisa |
+| `ARCHITECTURE.md` | Arquitetura-alvo: serviços, comunicação, infra, fluxo de checkout | Referência de design |
+| `docs/README.md` | Índice da pasta `docs/` | Ponto de entrada da documentação |
+| `docs/visao-geral.md` | Visão geral, escopo, critérios de sucesso | Onboarding |
+| `docs/discussoes.md` | Trade-offs, dúvidas e questões abertas | **Registrar novas dúvidas aqui** |
+| `docs/decisoes-tecnicas.md` | ADRs — decisões fechadas | Não reabrir sem novo ADR |
+| `plans/<fase>/plano.md` | Escopo, entregáveis e critérios de sucesso da fase | Antes de implementar a fase |
+| `plans/<fase>/tasks/*.md` | Unidades executáveis com checklist | Uma task por vez |
+
+## 3. Estrutura de pastas
+
+```
+test-agent-code/
+├── AGENTS.md                     # este arquivo — regras de trabalho
+├── ROADMAP.md                    # plano mestre (fonte das decisões fechadas)
+├── ARCHITECTURE.md               # arquitetura-alvo do estudo
+├── docs/                         # documentação, discussões e escolhas técnicas
+│   ├── README.md                 # índice dos docs
+│   ├── visao-geral.md            # visão geral, escopo e critérios de sucesso
+│   ├── discussoes.md              # trade-offs, dúvidas e questões abertas
+│   └── decisoes-tecnicas.md      # ADRs — decisões fechadas
+└── plans/                        # um plano por fase; cada plano tem pasta tasks/
+    ├── fase-0-fundacoes/
+    │   ├── plano.md
+    │   └── tasks/
+    │       ├── 01-setup-monorepo.md
+    │       ├── 02-infra-docker-compose.md
+    │       ├── 03-lab-grpc.md
+    │       ├── 04-lab-jwt.md
+    │       └── 05-lab-rabbitmq.md
+    ├── fase-1-monolito/
+    │   ├── plano.md
+    │   └── tasks/
+    │       ├── 01-app-monolito.md
+    │       ├── 02-schema-flyway.md
+    │       └── 03-registro-da-dor.md
+    ├── fase-2-extracao-auth-catalog/
+    │   ├── plano.md
+    │   └── tasks/
+    │       ├── 01-extrair-auth-service.md
+    │       └── 02-extrair-catalog-service.md
+    ├── fase-3-eventos-saga/
+    │   ├── plano.md
+    │   └── tasks/
+    │       ├── 01-extrair-cart-service.md
+    │       ├── 02-extrair-order-service.md
+    │       ├── 03-extrair-payment-service.md
+    │       ├── 04-saga-checkout.md
+    │       └── 05-eventos-e-notification.md
+    ├── fase-4-gateway-seguranca/
+    │   ├── plano.md
+    │   └── tasks/
+    │       ├── 01-gateway-rest-para-grpc.md
+    │       ├── 02-jwt-propagacao-metadata.md
+    │       └── 03-autorizacao-por-rotas.md
+    ├── fase-5-endurecimento/
+    │   ├── plano.md
+    │   └── tasks/
+    │       ├── 01-health-e-logs.md
+    │       ├── 02-deadlines-retries-backoff.md
+    │       ├── 03-idempotencia-payment.md
+    │       ├── 04-testes-de-contrato.md
+    │       └── 05-load-test-catalog.md
+    └── fase-6-producao-like/
+        ├── plano.md
+        └── tasks/
+            ├── 01-kubernetes.md
+            ├── 02-cicd-por-servico.md
+            └── 03-observabilidade.md
+```
+
+## 4. Regras de trabalho (para agentes)
+
+1. **Ordem de leitura antes de agir:** `AGENTS.md` → `ROADMAP.md` → `ARCHITECTURE.md` → plano da fase atual (`plano.md` + tasks).
+2. **Uma task por vez.** Atualize o campo `Status:` no topo da task: `pendente` → `em-andamento` → `concluída`.
+3. **Não reabra decisões fechadas** sem criar um novo ADR em `docs/decisoes-tecnicas.md` e discutir em `docs/discussoes.md`.
+4. **Dúvidas e trade-offs** vão para `docs/discussoes.md` (formato: contexto → opções → status).
+5. **Consistência:** mudança na arquitetura deve refletir em `ARCHITECTURE.md` e, se mudar decisão, no plano mestre + ADR.
+6. **Idioma:** português (pt-BR). Nomes de arquivos/pastas: kebab-case, minúsculas, sem acentos.
+7. **Escopo:** as tasks só cobrem o que está nos planos; não implemente "extras" sem registrar em `discussoes.md`.
+
+## 5. Convenção de arquivo de task
+
+Todo arquivo em `plans/<fase>/tasks/` segue este template:
+
+```markdown
+# Task NN — <título>
+
+**Plano:** `plans/<fase>/plano.md`
+**Status:** pendente
+**Dependências:** <tasks ou infra necessárias; use "—">
+
+## Objetivo
+<o que esta task entrega, em 1–3 linhas>
+
+## Passos
+1. <passo concreto e verificável>
+
+## Critérios de aceitação
+- [ ] <checklist verificável>
+
+## Notas
+<descobertas, referências, dúvidas — promova para docs/discussoes.md quando aplicável>
+```

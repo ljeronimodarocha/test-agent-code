@@ -1,0 +1,72 @@
+# Decisões Técnicas (ADRs)
+
+Decisões **fechadas** para o estudo. Fonte: `ROADMAP.md` §8 ("Decisões (fechadas)").
+
+> Regra (ver `AGENTS.md` §4): não reabra sem novo ADR + discussão em `discussoes.md`.
+
+Formato: **status → contexto → decisão → consequências**.
+
+---
+
+## ADR-001 — Stack: Java 21 + Spring Boot 3
+
+- **Status:** Aceita
+- **Contexto:** Precisar de uma stack moderna, produtive e com bom suporte a gRPC/mensageria.
+- **Decisão:** Usar Java 21 + Spring Boot 3 como base de todos os serviços.
+- **Consequências:** Ecossistema maduro (Spring Data, AMQP, Cloud Gateway). gRPC via `grpc-java` + `net.devh:grpc-server-spring-boot-starter`.
+
+## ADR-002 — Comunicação síncrona: gRPC
+
+- **Status:** Aceita
+- **Contexto:** Chamadas entre serviços precisam de contrato forte, deadlines e baixo overhead.
+- **Decisão:** gRPC para chamadas síncronas; contratos `.proto` por serviço; deadlines e retry policy obrigatórios.
+- **Consequências:** Exige interceptors para metadata (JWT) e logging. REST só na borda (gateway).
+
+## ADR-003 — Eventos assíncronos: RabbitMQ
+
+- **Status:** Aceita
+- **Contexto:** Efeitos colaterais (notificação, eventos de pedido) não devem bloquear o fluxo principal.
+- **Decisão:** RabbitMQ via Spring AMQP; exchange por evento (topic); DLQ configurada; retry com backoff.
+- **Consequências:** Infra adicional no compose; exige idempotência no consumidor.
+
+## ADR-004 — Banco por serviço: Postgres + Flyway
+
+- **Status:** Aceita
+- **Contexto:** Evitar acoplamento de dados entre serviços.
+- **Decisão:** 1 container Postgres por serviço; nenhum serviço lê o schema do vizinho; Spring Data JPA + Flyway por serviço.
+- **Consequências:** Mais containers; migrações independentes; facilita extração gradual do monólito.
+
+## ADR-005 — Autenticação: JWT no gateway + propagação em metadata
+
+- **Status:** Aceita
+- **Contexto:** Evitar que cada serviço reimplemente autenticação (SSO).
+- **Decisão:** JWT (access/refresh) emitido pelo `auth-service`; validado no gateway; propagado nos metadados gRPC.
+- **Consequências:** Interceptors de autenticação em cada serviço; cart/order exigem auth.
+
+## ADR-006 — Saga pedido→pagamento: orquestrador no order-service
+
+- **Status:** Aceita
+- **Contexto:** Sem transação distribuída; falha de pagamento não deve corromper pedidos.
+- **Decisão:** `order-service` orquestra a saga (ReserveStock → Charge → confirmar/cancelar) com compensação; sem two-phase commit.
+- **Consequências:** Máquina de estados no order; eventos `order.created/confirmed/cancelled`.
+
+## ADR-007 — Idempotência no payment
+
+- **Status:** Aceita (detalhe em aberto — ver D-003)
+- **Contexto:** Retry de cobrança não deve duplicar charge.
+- **Decisão:** `idempotency_key` no proto `Charge`; `payment-service` deduplica.
+- **Consequências:** Tabela `payments` com `idempotency_key`; estratégia de armazenamento a confirmar.
+
+## ADR-008 — Mono-repo inicial (módulos por serviço)
+
+- **Status:** Aceita
+- **Contexto:** Estudar build por serviço sem a complexidade de multi-repo.
+- **Decisão:** Começar mono-repo com um módulo Maven/Gradle por serviço.
+- **Consequências:** Build unificado no início; possível migração para multi-repo na Fase 6.
+
+## ADR-009 — Notificações simuladas
+
+- **Status:** Aceita (detalhe em aberto — ver D-005)
+- **Contexto:** Foco no padrão de eventos, não em provider de e-mail real.
+- **Decisão:** Notificações simuladas (log/console), com DLQ e retry/backoff.
+- **Consequências:** `notification-service` consome eventos; clarificar se persiste em `notifications`.
