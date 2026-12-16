@@ -1,6 +1,7 @@
 package com.estudo.jwtrlab.token;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 
@@ -26,6 +27,14 @@ public final class TokenService {
 
     private static final SecretKey KEY =
             Keys.hmacShaKeyFor(JwtLabConfig.SECRET.getBytes(StandardCharsets.UTF_8));
+
+    /**
+     * Parser de validacao cacheado (Fase 7 / Task 03). O JwtParser do jjwt 0.12
+     * eh imutavel e thread-safe, entao eh computado uma unica vez e reutilizado
+     * — evita reconstruir o parser a cada chamada de validate(). Pre-requisito
+     * para reuso sob concorrencia no auth-service (Fase 2) e no gateway (Fase 4).
+     */
+    private static final JwtParser PARSER = Jwts.parser().verifyWith(KEY).build();
 
     private TokenService() {}
 
@@ -57,15 +66,11 @@ public final class TokenService {
     }
 
     /**
-     * Valida assinatura + expiracao.
+     * Valida assinatura + expiracao usando o parser cacheado ({@link #PARSER}).
      * @return os claims se o token e valido.
      * @throws io.jsonwebtoken.JwtException se assinatura invalida ou expirado.
      */
     public static Claims validate(String token) {
-        return Jwts.parser()
-                .verifyWith(KEY)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
+        return PARSER.parseSignedClaims(token).getPayload();
     }
 }

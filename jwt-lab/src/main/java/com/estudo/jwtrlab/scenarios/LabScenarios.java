@@ -31,10 +31,8 @@ public final class LabScenarios {
     static final String BEARER_PREFIX = "Bearer ";
     /** Indice do caractere adulterado no payload (cenario de assinatura). */
     static final int TAMPER_INDEX = 5;
-    /** TTL do token do cenario de expiracao (Task 03 o torna deterministico). */
-    static final long EXPIRED_TTL_SECONDS = 1;
-    /** Espera antes da validacao do expirado (Task 03 remove o sleep). */
-    static final long EXPIRATION_WAIT_MS = 2000;
+    /** TTL ja vencido no instante da validacao (<= 0): expiracao deterministica, sem sleep (Task 03). */
+    static final long EXPIRED_TTL_SECONDS = -1;
     /** Tamanho do truncado dos tokens na saida didatica. */
     static final int TRUNCATE_LENGTH = 40;
 
@@ -84,10 +82,9 @@ public final class LabScenarios {
                 + " roles=" + propagated.get("roles"));
     }
 
-    /** 4. Token expirado: emite com TTL vencido e confirma a rejeicao. */
+    /** 4. Token expirado: emite com TTL ja vencido (deterministico, sem sleep) e confirma a rejeicao. */
     public static ScenarioResult tokenExpirado() {
         String expirado = TokenService.issueWithTtl(EXAMPLE_USER, List.of("USER"), EXPIRED_TTL_SECONDS);
-        aguardarExpiracao();
         return expectRejected("Token expirado", () -> TokenService.validate(expirado));
     }
 
@@ -112,15 +109,6 @@ public final class LabScenarios {
         } catch (JwtException e) {
             return new ScenarioResult(nome, true,
                     "rejeitado como esperado: " + e.getClass().getSimpleName() + " - " + e.getMessage());
-        }
-    }
-
-    /** Espera o TTL vencer (mecanismo atual; a Task 03 o torna deterministico). */
-    private static void aguardarExpiracao() {
-        try {
-            Thread.sleep(EXPIRATION_WAIT_MS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         }
     }
 
