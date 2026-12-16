@@ -10,6 +10,8 @@ import io.grpc.StatusRuntimeException;
 import io.grpc.stub.AbstractStub;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -60,7 +62,16 @@ public abstract class AbstractRestAdapter implements RestGrpcAdapter {
      * - Backoff exponencial com jitter: 200ms -> 400ms (3 tentativas no total).
      */
     protected <T> Mono<T> grpcCall(Callable<T> call) {
-        return Mono.fromCallable(call)
+        // Fase 6 / Task 03: captura o contexto de trace (OTel, thread-local) no
+        // ponto de montagem e o restaura no thread de execucao (boundedElastic).
+        // Sem isto, a troca de thread perderia o contexto e o TraceClientInterceptor
+        // nao injetaria o traceparent — o trace nao cruzaria a borda gateway->servico.
+        Context captured = Context.current();
+        return Mono.fromCallable(() -> {
+            try (Scope ignored = captured.makeCurrent()) {
+                return call.call();
+            }
+        })
                 .subscribeOn(Schedulers.boundedElastic())
                 .retryWhen(Retry.backoff(RETRY_MAX_RETRIES, Duration.ofMillis(RETRY_BASE_BACKOFF_MS))
                         .jitter(0.5)

@@ -1,5 +1,6 @@
 package com.estudo.order.grpc;
 
+import com.estudo.order.observability.GrpcTracing;
 import com.estudo.payment.grpc.PaymentServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -28,6 +29,7 @@ public class PaymentClientConfig {
     public ManagedChannel paymentChannel() {
         return ManagedChannelBuilder.forAddress(paymentHost, PAYMENT_SERVICE_PORT)
                 .usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
                 .build();
     }
 

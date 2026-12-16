@@ -1,6 +1,7 @@
 package com.estudo.order.grpc;
 
 import com.estudo.catalog.grpc.CatalogServiceGrpc;
+import com.estudo.order.observability.GrpcTracing;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,7 @@ public class CatalogClientConfig {
     public ManagedChannel catalogChannel() {
         return ManagedChannelBuilder.forAddress(catalogHost, CATALOG_SERVICE_PORT)
                 .usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
                 .build();
     }
 

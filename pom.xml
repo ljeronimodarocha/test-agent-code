@@ -38,6 +38,27 @@
     <module>monolith</module>
   </modules>
 
+  <!-- Dependencias compartilhadas (Fase 6 / Task 03 — observabilidade). Herdados
+       por todos os modulos (mono-repo, ADR-008):
+       - micrometer-registry-prometheus: endpoint /actuator/prometheus (metricas).
+       - micrometer-tracing-bridge-otel: bridging Micrometer Tracing -> OpenTelemetry.
+       - opentelemetry-exporter-otlp: export de spans (OTLP) para o collector.
+       As versoes sao gerenciadas pelo spring-boot-starter-parent (3.3.5). -->
+  <dependencies>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-tracing-bridge-otel</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-exporter-otlp</artifactId>
+    </dependency>
+  </dependencies>
+
   <build>
     <plugins>
       <!-- Boot jar (Fase 6 / Kubernetes): os servicos sao empacotados como jar

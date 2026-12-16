@@ -26,6 +26,7 @@ spec:
             - {name: SPRING_DATASOURCE_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
+            - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
           readinessProbe:
             httpGet: {path: /actuator/health, port: mgmt}
             initialDelaySeconds: 20

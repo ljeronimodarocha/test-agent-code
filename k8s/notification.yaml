@@ -31,6 +31,7 @@ spec:
             - {name: SPRING_RABBITMQ_PORT, value: "5672"}
             - {name: SPRING_RABBITMQ_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-user}}}
             - {name: SPRING_RABBITMQ_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-pass}}}
+            - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
           readinessProbe:
             httpGet: {path: /actuator/health, port: mgmt}
             initialDelaySeconds: 20

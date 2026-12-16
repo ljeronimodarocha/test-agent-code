@@ -1,5 +1,6 @@
 package com.estudo.cart.grpc;
 
+import com.estudo.cart.observability.GrpcTracing;
 import com.estudo.catalog.grpc.CatalogServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -27,6 +28,7 @@ public class CatalogClientConfig {
     public ManagedChannel catalogChannel() {
         return ManagedChannelBuilder.forAddress(catalogHost, CATALOG_SERVICE_PORT)
                 .usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
                 .build();
     }
 

@@ -4,6 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
+  <!-- Labs rodam via classpath (java -cp); nao precisam de fat jar. -->
+  <properties>
+    <spring-boot.repackage.skip>true</spring-boot.repackage.skip>
+  </properties>
+
   <parent>
     <groupId>com.estudo.microservices</groupId>
     <artifactId>microservices-monorepo</artifactId>

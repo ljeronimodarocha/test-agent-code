@@ -28,6 +28,7 @@ spec:
             - {name: GRPC_SERVICE_CART_HOST, value: "cart"}
             - {name: GRPC_SERVICE_ORDER_HOST, value: "order"}
             - {name: GRPC_SERVICE_NOTIFICATION_HOST, value: "notification"}
+            - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
           readinessProbe:
             httpGet: {path: /actuator/health, port: http}
             initialDelaySeconds: 20

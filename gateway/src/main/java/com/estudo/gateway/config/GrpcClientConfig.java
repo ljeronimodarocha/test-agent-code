@@ -4,6 +4,7 @@ import com.estudo.auth.grpc.AuthServiceGrpc;
 import com.estudo.cart.grpc.CartServiceGrpc;
 import com.estudo.catalog.grpc.CatalogServiceGrpc;
 import com.estudo.notification.grpc.NotificationServiceGrpc;
+import com.estudo.gateway.observability.GrpcTracing;
 import com.estudo.order.grpc.OrderServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -43,7 +44,9 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel authChannel() {
-        return ManagedChannelBuilder.forAddress(authHost, 9090).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(authHost, 9090).usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
+                .build();
     }
 
     @Bean
@@ -53,7 +56,9 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel catalogChannel() {
-        return ManagedChannelBuilder.forAddress(catalogHost, 9091).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(catalogHost, 9091).usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
+                .build();
     }
 
     @Bean
@@ -63,7 +68,9 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel cartChannel() {
-        return ManagedChannelBuilder.forAddress(cartHost, 9092).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(cartHost, 9092).usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
+                .build();
     }
 
     @Bean
@@ -73,7 +80,9 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel orderChannel() {
-        return ManagedChannelBuilder.forAddress(orderHost, 9093).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(orderHost, 9093).usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
+                .build();
     }
 
     @Bean
@@ -83,7 +92,9 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel notificationChannel() {
-        return ManagedChannelBuilder.forAddress(notificationHost, 9095).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(notificationHost, 9095).usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
+                .build();
     }
 
     @Bean

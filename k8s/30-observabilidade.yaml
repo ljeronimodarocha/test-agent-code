@@ -1,0 +1,266 @@
+# Observabilidade do estudo (Fase 6 / Task 03): Jaeger (traces OTLP),
+# Prometheus (scrape dos /actuator/prometheus) e Grafana (dashboards).
+# Os servicos apontam o tracing para jaeger via env OTLP_TRACING_ENDPOINT
+# (definido nos manifests de cada servico). Dados em emptyDir (efemeros).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: estudo
+  labels: {app: jaeger}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: jaeger}
+  template:
+    metadata:
+      labels: {app: jaeger}
+    spec:
+      containers:
+        - name: jaeger
+          image: jaegertracing/all-in-one:1.57
+          env:
+            - {name: COLLECTOR_OTLP_ENABLED, value: "true"}
+          ports:
+            - {name: ui, containerPort: 16686}
+            - {name: otlp-grpc, containerPort: 4317}
+            - {name: otlp-http, containerPort: 4318}
+          readinessProbe:
+            httpGet: {path: "/", port: 16686}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: estudo
+spec:
+  selector: {app: jaeger}
+  ports:
+    - {name: ui, port: 16686, targetPort: 16686}
+    - {name: otlp-grpc, port: 4317, targetPort: 4317}
+    - {name: otlp-http, port: 4318, targetPort: 4318}
+---
+# Prometheus: scrape dos endpoints /actuator/prometheus de todos os servicos
+# (gateway na porta HTTP 8088; os demais na porta de management 8090-8095).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: estudo
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 5s
+    scrape_configs:
+      - job_name: estudo-services
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets:
+              - gateway:8088
+              - auth:8090
+              - catalog:8091
+              - cart:8092
+              - order:8093
+              - payment:8094
+              - notification:8095
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: estudo
+  labels: {app: prometheus}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: prometheus}
+  template:
+    metadata:
+      labels: {app: prometheus}
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.53.1
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"
+            - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time=12h"
+          ports:
+            - {name: http, containerPort: 9090}
+          volumeMounts:
+            - {name: config, mountPath: /etc/prometheus}
+            - {name: data, mountPath: /prometheus}
+          readinessProbe:
+            httpGet: {path: "/-/ready", port: 9090}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: estudo
+spec:
+  selector: {app: prometheus}
+  ports:
+    - {name: http, port: 9090, targetPort: 9090}
+---
+# Grafana: datasource apontando para o Prometheus do cluster + dashboard
+# de observabilidade (metricas gRPC/JVM/HTTP dos servicos do estudo).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: estudo
+data:
+  datasource.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus:9090
+        isDefault: true
+  dashboard-provider.yaml: |
+    apiVersion: 1
+    providers:
+      - name: estudo
+        type: file
+        options:
+          path: /var/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: estudo
+data:
+  estudo-observabilidade.json: |
+    {
+      "uid": "estudo-observabilidade",
+      "title": "Estudo — Microsserviços (gRPC / JVM / HTTP)",
+      "schemaVersion": 39,
+      "templating": {
+        "list": [
+          {
+            "name": "service",
+            "type": "query",
+            "datasource": {"type": "prometheus", "uid": "prometheus"},
+            "query": {"query": "label_values(up, service)"},
+            "multi": true,
+            "includeAll": true
+          }
+        ]
+      },
+      "panels": [
+        {
+          "type": "timeseries",
+          "title": "gRPC — requisições recebidas (por serviço/método)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "sum by (service, rpc_method) (rate(grpc_server_received_total{service=~\"$service\"}[2m]))",
+              "legendFormat": "{{service}} · {{rpc_method}}"
+            }
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "gRPC — respostas enviadas (por serviço/método)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "sum by (service, rpc_method) (rate(grpc_server_sent_total{service=~\"$service\"}[2m]))",
+              "legendFormat": "{{service}} · {{rpc_method}}"
+            }
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "gRPC — duração média por chamada (s)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "sum by (service) (rate(grpc_server_call_duration_seconds_sum{service=~\"$service\"}[2m])) / sum by (service) (rate(grpc_server_call_duration_seconds_count{service=~\"$service\"}[2m]))",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "HTTP — requisições (gateway)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "sum by (uri, status) (rate(http_server_requests_seconds_count{service=\"gateway\"}[2m]))",
+              "legendFormat": "{{method}} {{uri}} → {{status}}"
+            }
+          ]
+        },
+        {
+          "type": "timeseries",
+          "title": "JVM — memória do heap usada (bytes)",
+          "datasource": {"type": "prometheus", "uid": "prometheus"},
+          "targets": [
+            {
+              "expr": "sum by (service) (jvm_memory_used_bytes{area=\"heap\", service=~\"$service\"})",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: estudo
+  labels: {app: grafana}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: grafana}
+  template:
+    metadata:
+      labels: {app: grafana}
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.2.0
+          env:
+            - {name: GF_SECURITY_ADMIN_USER, value: "admin"}
+            - {name: GF_SECURITY_ADMIN_PASSWORD, value: "admin"}
+            - {name: GF_USERS_ALLOW_SIGN_UP, value: "false"}
+          ports:
+            - {name: http, containerPort: 3000}
+          volumeMounts:
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/datasources}
+            - {name: provisioning, mountPath: /etc/grafana/provisioning/dashboards}
+            - {name: dashboards, mountPath: /var/grafana/dashboards}
+          readinessProbe:
+            httpGet: {path: "/api/health", port: 3000}
+            initialDelaySeconds: 15
+            periodSeconds: 10
+      volumes:
+        - name: provisioning
+          configMap: {name: grafana-provisioning}
+        - name: dashboards
+          configMap: {name: grafana-dashboards}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: estudo
+spec:
+  selector: {app: grafana}
+  ports:
+    - {name: http, port: 3000, targetPort: 3000}
