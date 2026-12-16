@@ -4,11 +4,13 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 /**
- * Esqueleto do API Gateway (Fase 0). A traducao REST externo -> gRPC interno
- * e a validacao/propagacao de JWT chegam na Fase 4.
+ * API Gateway (Fase 4): a unica borda REST do sistema. Traduz as chamadas
+ * REST externas em gRPC interno (ADR-002) e, na task 02, valida o JWT e
+ * propaga o token nos metadados gRPC (ADR-005).
  */
 @SpringBootApplication
 public class GatewayApplication {
+
     public static void main(String[] args) {
         SpringApplication.run(GatewayApplication.class, args);
     }

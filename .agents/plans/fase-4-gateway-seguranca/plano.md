@@ -18,7 +18,7 @@ Colocar um **API Gateway** (Spring Cloud Gateway) na borda: REST externo → gRP
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Gateway REST→gRPC](tasks/01-gateway-rest-para-grpc.md) | Fase 3 | pendente |
+| 01 | [Gateway REST→gRPC](tasks/01-gateway-rest-para-grpc.md) | Fase 3 | concluída |
 | 02 | [Propagação de JWT](tasks/02-jwt-propagacao-metadata.md) | 01 | pendente |
 | 03 | [Autorização por rotas](tasks/03-autorizacao-por-rotas.md) | 01, 02 | pendente |
 

@@ -23,15 +23,15 @@ Extrair `cart`, `order` e `payment`, ligar o **RabbitMQ** para eventos assíncro
 | 02 | [Extrair order-service](tasks/02-extrair-order-service.md) | 01 | **concluída** |
 | 03 | [Extrair payment-service](tasks/03-extrair-payment-service.md) | 02 | **concluída** |
 | 04 | [Saga checkout](tasks/04-saga-checkout.md) | 02, 03 | **concluída** |
-| 05 | [Eventos e notification](tasks/05-eventos-e-notification.md) | 02, 04 | pendente |
+| 05 | [Eventos e notification](tasks/05-eventos-e-notification.md) | 02, 04 | **concluída** |
 
 ## Critérios de sucesso da fase
 
-- [ ] Cart/order/payment/notification sobem com bancos próprios.
-- [ ] Checkout dispara a saga: ReserveStock → Charge → confirmar/cancelar.
-- [ ] Falha proposital no payment → pedido volta a pending/cancelled (saga compensa, libera estoque, estorna).
-- [ ] Eventos `order.*` publicados; `notification-service` consome e simula envio.
-- [ ] Nenhum serviço acessa banco do vizinho.
+- [x] Cart/order/payment/notification sobem com bancos próprios.
+- [x] Checkout dispara a saga: ReserveStock → Charge → confirmar/cancelar.
+- [x] Falha proposital no payment → pedido volta a pending/cancelled (saga compensa, libera estoque, estorna).
+- [x] Eventos `order.*` publicados; `notification-service` consome e simula envio.
+- [x] Nenhum serviço acessa banco do vizinho.
 
 ## Referências
 

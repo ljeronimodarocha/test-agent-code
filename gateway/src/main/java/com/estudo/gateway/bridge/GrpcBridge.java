@@ -1,0 +1,81 @@
+package com.estudo.gateway.bridge;
+
+import com.estudo.gateway.adapter.RestGrpcAdapter;
+import com.estudo.gateway.security.UnauthorizedException;
+import com.estudo.gateway.support.RestSupport;
+import io.grpc.StatusRuntimeException;
+import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+import org.springframework.web.server.ServerWebExchange;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * Tradutor REST->gRPC central (Fase 4 / Task 01): cada rota do gateway
+ * referencia um "routeName" daqui; o handler do adapter faz a chamada gRPC e
+ * converte a resposta de volta para REST. Erros sao mapeados centralmente
+ * (401/400/404/409/503/500), espelhando o ApiExceptionHandler do monolito.
+ * O filter short-circuita o chain: a resposta sai direto do handler.
+ */
+@Component
+public class GrpcBridge {
+
+    private final Map<String, Function<ServerWebExchange, Mono<Void>>> registry;
+    private final RestSupport support;
+
+    public GrpcBridge(List<RestGrpcAdapter> adapters, RestSupport support) {
+        this.support = support;
+        Map<String, Function<ServerWebExchange, Mono<Void>>> map = new HashMap<>();
+        for (RestGrpcAdapter adapter : adapters) {
+            map.putAll(adapter.handlers());
+        }
+        this.registry = Map.copyOf(map);
+    }
+
+    /** GatewayFilter para uma rota: short-circuita o chain com a tradus completa. */
+    public GatewayFilter bridge(String routeName) {
+        Function<ServerWebExchange, Mono<Void>> handler = registry.get(routeName);
+        if (handler == null) {
+            throw new IllegalStateException("rota sem tradutor registrado: " + routeName);
+        }
+        // fromCallable + flatMap: captura tambem excessoes sincronas lancadas
+        // pelo handler (ex.: UnauthorizedException em userId()) antes do Mono.
+        return (exchange, chain) -> Mono.fromCallable(() -> handler.apply(exchange))
+                .flatMap(mono -> mono)
+                .onErrorResume(error -> support.writeJson(exchange, statusOf(error), errorBody(error)));
+    }
+
+    private HttpStatus statusOf(Throwable error) {
+        if (error instanceof UnauthorizedException) {
+            return HttpStatus.UNAUTHORIZED;
+        }
+        if (error instanceof IllegalArgumentException) {
+            return HttpStatus.BAD_REQUEST;
+        }
+        if (error instanceof StatusRuntimeException grpc) {
+            return switch (grpc.getStatus().getCode()) {
+                case NOT_FOUND -> HttpStatus.NOT_FOUND;
+                case INVALID_ARGUMENT -> HttpStatus.BAD_REQUEST;
+                case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
+                case ALREADY_EXISTS -> HttpStatus.CONFLICT;
+                case UNAVAILABLE, DEADLINE_EXCEEDED -> HttpStatus.SERVICE_UNAVAILABLE;
+                default -> HttpStatus.INTERNAL_SERVER_ERROR;
+            };
+        }
+        return HttpStatus.INTERNAL_SERVER_ERROR;
+    }
+
+    private Map<String, String> errorBody(Throwable error) {
+        if (error instanceof StatusRuntimeException grpc) {
+            return Map.of("error", "servico interno falhou: " + grpc.getStatus().getCode()
+                    + " " + grpc.getStatus().getDescription());
+        }
+        String message = error.getMessage() == null ? "erro interno" : error.getMessage();
+        return Map.of("error", message);
+    }
+}

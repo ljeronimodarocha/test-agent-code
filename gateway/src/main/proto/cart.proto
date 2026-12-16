@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+// Contrato do cart-service (ROADMAP 3.3 + ADR-002).
+// Checkout sera ligado ao order-service na task 02 e a saga na task 04.
+package cart;
+
+option java_package = "com.estudo.cart.grpc";
+option java_outer_classname = "CartProto";
+
+service CartService {
+  rpc GetCart (GetCartRequest) returns (GetCartResponse);
+  rpc AddItem (AddItemRequest) returns (CartResponse);
+  rpc RemoveItem (RemoveItemRequest) returns (CartResponse);
+  rpc ClearCart (ClearCartRequest) returns (CartResponse);
+  rpc Checkout (CheckoutRequest) returns (CheckoutResponse);
+}
+
+message CartItem {
+  int64 product_id = 1;
+  string name = 2;
+  int32 quantity = 3;
+  double unit_price = 4;
+}
+
+message Cart {
+  int64 cart_id = 1;
+  int64 user_id = 2;
+  repeated CartItem items = 3;
+  double total = 4;
+}
+
+message GetCartRequest {
+  int64 user_id = 1;
+}
+
+message GetCartResponse {
+  Cart cart = 1;
+}
+
+message AddItemRequest {
+  int64 user_id = 1;
+  int64 product_id = 2;
+  int32 quantity = 3;
+}
+
+message CartResponse {
+  Cart cart = 1;
+}
+
+message RemoveItemRequest {
+  int64 user_id = 1;
+  int64 product_id = 2;
+}
+
+message ClearCartRequest {
+  int64 user_id = 1;
+}
+
+message CheckoutRequest {
+  int64 user_id = 1;
+}
+
+message CheckoutResponse {
+  int64 cart_id = 1;
+  double total = 2;
+  string status = 3; // PENDING: order-service (task 02) ainda nao existe; saga na task 04.
+  repeated CartItem items = 4;
+}
