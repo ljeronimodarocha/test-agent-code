@@ -137,6 +137,63 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-011 — Fase 8: testes E2E com Playwright — escopo e orquestração da stack
+
+**Contexto:** A Fase 8 é uma extensão além do `ROADMAP.md` §5 (Fases 0–7), justificada pelos critérios de sucesso do §7 (fluxo completo + compensação da saga). Precisa-se decidir (i) o modo do teste E2E (não há UI — tudo backend REST) e (ii) como orquestrar a stack durante os testes.
+
+**Opções (modo do teste):**
+- (a) API E2E via Playwright request API (sem browser) — testa o fluxo integrado real pelo gateway (REST→gRPC→serviços→RabbitMQ→notificação).
+- (b) Criar UI mínima + browser (Chromium) — mais fiel a "browser E2E", mas cria artefato novo e mais trabalho.
+- (c) Híbrido.
+
+**Opções (orquestração da stack):**
+- (a) Usar o cluster **kind `estudo` existente** (já deployed com tudo rodando) + `kubectl port-forward` do gateway 8088.
+- (b) docker-compose infra + processos Java locais.
+- (c) Containerizar os serviços no compose.
+
+**Status:** Fechado. Modo = **(a) API-only** (sem browser). Orquestração = **(a) cluster kind existente** — o cluster já está de pé com 15 deployments (Fase 6), reusa tudo (incl. observabilidade) e é o caminho menos invasivo. Gateway é ClusterIP → port-forward obrigatório. Escopo coberto: fluxo feliz + falha (compensação da saga) + auth/autorização + idempotência. Suíte na raiz `e2e/`; fase em `.agents/plans/fase-8-e2e-playwright/`. Reabrir só com novo ADR.
+
+---
+
+## D-012 — Usuário ADMIN para testes de autorização (Fase 8)
+
+**Contexto:** O `register` do gateway (`AuthAdapter`) só envia email+password (não passa `role`) → registro via API sempre vira USER. Não há ADMIN no banco. Os testes de autorização precisam de um usuário ADMIN (rota `products-create` exige role ADMIN).
+
+**Opções:**
+- (a) **Seed ADMIN via psql no harness** (bcrypt de senha fixa, `ON CONFLICT DO NOTHING`) — sem alterar código das fases concluídas.
+- (b) Linha no `AuthAdapter` do gateway para passar `role` opcional do corpo JSON (o proto `auth.proto` já suporta `role = 3`) → registra ADMIN via API.
+- (c) Ambos.
+
+**Status:** Fechado como **(a)** — seed via psql no harness (D-011). Motivo: não toca o código da Fase 4 (decisão fechada); determinístico e idempotente. A opção (b) (role no register) fica registrada como alternativa, **não aplicada**. Reabrir só com novo ADR.
+
+---
+
+## D-013 — Verificação de idempotência no E2E (Fase 8)
+
+**Contexto:** O dedup do `Charge` acontece no gRPC do payment-service (idempotency key `order-<id>`, UNIQUE no banco — ADR-007/D-003), **não exposto na borda REST**. Replay direto via REST não reproduz o dedup.
+
+**Opções:**
+- (a) **Assert no banco (psql)** — 1 linha de payment por pedido, `idempotency_key` única — + cenário de retry/backoff (payment down → UNAVAILABLE retries → CANCELLED; recupera → checkout OK).
+- (b) Assert no banco + replay gRPC de dedup (script/grpcurl) — mais completo, mais setup.
+- (c) Pular idempotência no E2E (fica nos testes Java da Fase 5).
+
+**Status:** Fechado como **(a)**. Motivo: o dedup gRPC direto já está coberto pelos testes Java da Fase 5 / Task 03 (`IdempotencyClient`, port 9094); no E2E basta assert no banco + observar o retry em UNAVAILABLE. Reabrir só com novo ADR.
+
+---
+
+## D-014 — Limpeza dos dados inseridos pelos testes (Fase 8)
+
+**Contexto:** O cluster kind tem dados residuais de execuções anteriores (users/orders/notifications das Fases 5–6). Os testes criam dados novos. Precisa-se limpar os dados criados pelos testes sem perder o seed (categories/produtos de referência).
+
+**Opções:**
+- (a) **Cascade por `runId` via psql** em cada banco de serviço — remove só os dados taggeados com o `runId` (users por email, products por name, orders/cart/payments/notifications por user_id/order_id), preservando o seed; idempotente.
+- (b) TRUNCATE das tabelas — limpa tudo, mas perde o seed e dados residuais úteis.
+- (c) Sem limpeza — acumula dados a cada run.
+
+**Status:** Fechado como **(a)** — cascade por `runId` (ver plano da Fase 8, seção "Limpeza de dados"). user_ids/order_ids coletados antes dos deletes downstream; `cart_items`/`order_items`/`order_events` cascata via FK ON DELETE CASCADE; notifications por regex `"order_id":<id>[,}]` no payload JSON. Roda antes (baseline) e depois (teardown) de cada execução. Reabrir só com novo ADR.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

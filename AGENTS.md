@@ -28,6 +28,7 @@ O repositório é **documentação-first**: o código emerge das tasks dos plano
 | `.agents/docs/decisoes-tecnicas.md` | ADRs — decisões fechadas | Não reabrir sem novo ADR |
 | `.agents/plans/<fase>/plano.md` | Escopo, entregáveis e critérios de sucesso da fase | Antes de implementar a fase |
 | `.agents/plans/<fase>/tasks/*.md` | Unidades executáveis com checklist | Uma task por vez |
+| `e2e/` | Testes E2E com Playwright (Fase 8) — suíte API-only contra o gateway | Antes de rodar/estender os testes E2E |
 
 ## 3. Estrutura de pastas
 
@@ -90,13 +91,22 @@ test-agent-code/
         │       ├── 01-kubernetes.md
         │       ├── 02-cicd-por-servico.md
         │       └── 03-observabilidade.md
-        └── fase-7-refatoramento-jwt-lab/
+        ├── fase-7-refatoramento-jwt-lab/
+        │   ├── plano.md
+        │   └── tasks/
+        │       ├── 01-organizacao-modulo.md
+        │       ├── 02-legibilidade-cenarios.md
+        │       ├── 03-performance-validacao.md
+        │       └── 04-testes-junit.md
+        └── fase-8-e2e-playwright/
             ├── plano.md
             └── tasks/
-                ├── 01-organizacao-modulo.md
-                ├── 02-legibilidade-cenarios.md
-                ├── 03-performance-validacao.md
-                └── 04-testes-junit.md
+                ├── 01-scaffold-e2e.md
+                ├── 02-harness-stack.md
+                ├── 03-cleanup-dados.md
+                ├── 04-e2e-fluxo-feliz.md
+                ├── 05-e2e-falha-e-idempotencia.md
+                └── 06-e2e-auth-autorizacao.md
 ```
 
 ## 4. Regras de trabalho (para agentes)

@@ -23,3 +23,7 @@ mvn -q compile         # compila o mono-repo (todos os módulos)
 ## Serviços (módulos)
 
 `auth`, `catalog`, `cart`, `order`, `payment`, `notification`, `gateway` — cada um é um módulo Maven independente (ver `ARCHITECTURE.md`).
+
+## Testes E2E (Fase 8)
+
+Suíte **API-only** com Playwright em `e2e/` (raiz), testando o fluxo integrado ponta a ponta contra o gateway (8088) no cluster kind `estudo`. Plano: [`.agents/plans/fase-8-e2e-playwright/plano.md`](.agents/plans/fase-8-e2e-playwright/plano.md). Decisões: `.agents/docs/discussoes.md` D-011–D-014.
