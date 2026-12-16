@@ -3,6 +3,7 @@ package com.estudo.monolith.grpc;
 import com.estudo.auth.grpc.AuthServiceGrpc;
 import com.estudo.cart.grpc.CartServiceGrpc;
 import com.estudo.catalog.grpc.CatalogServiceGrpc;
+import com.estudo.order.grpc.OrderServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import org.springframework.context.annotation.Bean;
@@ -10,8 +11,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Cliente gRPC do monolito para os servicos extraidos (ADR-002).
- * Fase 2/3: auth (9090), catalog (9091) e cart (9092). O deadline eh
- * aplicado POR CHAMADA nos services (descoberta das tasks anteriores).
+ * Fase 2/3: auth (9090), catalog (9091), cart (9092) e order (9093).
+ * O deadline eh aplicado POR CHAMADA nos services (descoberta das tasks anteriores).
  */
 @Configuration
 public class GrpcClientConfig {
@@ -46,5 +47,15 @@ public class GrpcClientConfig {
     @Bean
     public CartServiceGrpc.CartServiceBlockingStub cartStub(ManagedChannel cartChannel) {
         return CartServiceGrpc.newBlockingStub(cartChannel);
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    public ManagedChannel orderChannel() {
+        return ManagedChannelBuilder.forAddress("localhost", 9093).usePlaintext().build();
+    }
+
+    @Bean
+    public OrderServiceGrpc.OrderServiceBlockingStub orderStub(ManagedChannel orderChannel) {
+        return OrderServiceGrpc.newBlockingStub(orderChannel);
     }
 }

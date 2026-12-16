@@ -109,9 +109,29 @@ services:
       retries: 5
       start_period: 10s
 
+  # ADR-004: order-service (Fase 3 / Task 02).
+  postgres-order:
+    image: postgres:16
+    container_name: estudo-postgres-order
+    ports:
+      - "5436:5432"
+    environment:
+      POSTGRES_USER: estudo
+      POSTGRES_PASSWORD: estudo
+      POSTGRES_DB: order_db
+    volumes:
+      - postgres-order-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudo -d order_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   rabbitmq-data:
   postgres-data:
   postgres-auth-data:
   postgres-catalog-data:
   postgres-cart-data:
+  postgres-order-data:

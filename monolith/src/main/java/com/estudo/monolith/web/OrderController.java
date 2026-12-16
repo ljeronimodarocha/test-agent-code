@@ -1,7 +1,7 @@
 package com.estudo.monolith.web;
 
-import com.estudo.monolith.domain.Order;
 import com.estudo.monolith.service.OrderService;
+import com.estudo.monolith.service.OrderService.OrderView;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -11,7 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** Pedidos: checkout + listagem/consulta (userId vem do token via AuthFilter). */
+/**
+ * Pedidos: checkout + listagem/consulta delegados ao order-service via gRPC
+ * (Fase 3 / Task 02). userId vem do token via AuthFilter.
+ */
 @RestController
 @RequestMapping("/orders")
 public class OrderController {
@@ -23,17 +26,17 @@ public class OrderController {
     }
 
     @PostMapping("/checkout")
-    public Order checkout(HttpServletRequest request) {
+    public OrderView checkout(HttpServletRequest request) {
         return orderService.checkout(userId(request));
     }
 
     @GetMapping
-    public List<Order> list(HttpServletRequest request) {
+    public List<OrderView> list(HttpServletRequest request) {
         return orderService.listByUser(userId(request));
     }
 
     @GetMapping("/{id}")
-    public Order get(@PathVariable long id) {
+    public OrderView get(@PathVariable long id) {
         return orderService.get(id);
     }
 

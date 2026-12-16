@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.order.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/** Item de um pedido. Tabela: order_items. */
+/** Item do pedido (snapshot). Tabela: order_items. */
 @Entity
 @Table(name = "order_items")
 public class OrderItem {

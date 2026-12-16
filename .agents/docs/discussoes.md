@@ -111,6 +111,19 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-009 — Organização das pastas de apoio à IA: prefixo por pasta vs `.agents/` único
+
+**Contexto:** O repo é documentação-first e usa `docs/` e `plans/` como conteúdo central. A dúvida foi como organizar as pastas que auxiliam o desenvolvimento guiado por IA — esconder com prefixo de ponto, agrupar, ou manter visíveis.
+
+**Opções:**
+- (a) Prefixo de ponto por pasta (`.docs/`, `.plans/`) — esconde cada pasta, mas fere a semântica (ponto = config de ferramenta/máquina) e muitas ferramentas/agents omitem dot-dirs por default, reducing discoverability.
+- (b) Agrupar tudo sob `.agents/` (`.agents/docs/`, `.agents/plans/`) — raiz limpa, semântica clara ("meta/IA"),discoverável via `AGENTS.md`.
+- (c) Manter visíveis sem ponto (`docs/`, `plans/`) — status quo.
+
+**Status:** Fechado como **(b) `.agents/`**. Motivo: limpa a raiz sem misturar "config de ferramenta" com "conteúdo"; a regra 8 do `AGENTS.md` codifica `.agents/` como pasta padrão de arquivos de auxílio à IA. Movido via `git mv` (histórico preservado) e referências atualizadas em todos os `.md`. Reabrir só com novo ADR.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

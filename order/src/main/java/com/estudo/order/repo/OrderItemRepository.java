@@ -1,6 +1,6 @@
-package com.estudo.monolith.repo;
+package com.estudo.order.repo;
 
-import com.estudo.monolith.domain.OrderItem;
+import com.estudo.order.domain.OrderItem;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;

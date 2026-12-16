@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.order.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/** Evento de lifecycle do pedido. Tabela: order_events. */
+/** Evento da maquina de estados (auditavel). Tabela: order_events. */
 @Entity
 @Table(name = "order_events")
 public class OrderEvent {
@@ -21,8 +21,8 @@ public class OrderEvent {
     @Column(name = "order_id", nullable = false)
     private Long orderId;
 
-    @Column(name = "event_type", nullable = false)
-    private String eventType;
+    @Column(nullable = false)
+    private String event;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
@@ -30,9 +30,9 @@ public class OrderEvent {
     public OrderEvent() {
     }
 
-    public OrderEvent(Long orderId, String eventType) {
+    public OrderEvent(Long orderId, String event) {
         this.orderId = orderId;
-        this.eventType = eventType;
+        this.event = event;
     }
 
     public Long getId() {
@@ -43,8 +43,8 @@ public class OrderEvent {
         return orderId;
     }
 
-    public String getEventType() {
-        return eventType;
+    public String getEvent() {
+        return event;
     }
 
     public Instant getCreatedAt() {

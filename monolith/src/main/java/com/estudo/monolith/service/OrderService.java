@@ -1,81 +1,130 @@
 package com.estudo.monolith.service;
 
-import com.estudo.monolith.domain.Order;
-import com.estudo.monolith.domain.OrderEvent;
-import com.estudo.monolith.domain.OrderItem;
-import com.estudo.monolith.repo.OrderEventRepository;
-import com.estudo.monolith.repo.OrderItemRepository;
-import com.estudo.monolith.repo.OrderRepository;
+import com.estudo.monolith.grpc.GrpcClientConfig;
+import com.estudo.order.grpc.OrderProto;
+import com.estudo.order.grpc.OrderProto.CancelOrderRequest;
+import com.estudo.order.grpc.OrderProto.ConfirmOrderRequest;
+import com.estudo.order.grpc.OrderProto.CreateOrderRequest;
+import com.estudo.order.grpc.OrderProto.GetOrderRequest;
+import com.estudo.order.grpc.OrderProto.ListOrdersRequest;
+import com.estudo.order.grpc.OrderProto.Order;
+import com.estudo.order.grpc.OrderServiceGrpc;
+import io.grpc.StatusRuntimeException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Pedido + checkout do monolito (Fase 3 / Task 01): o carrinho vem do
- * cart-service via gRPC (CartService delega); o pedido ainda e criado localmente
- * (order-service sai na task 02). Persistencia: orders + order_items +
- * order_events + payments + notifications.
+ * Pedidos do monolito apos a extracao (Fase 3 / Task 02): pedidos vivem no
+ * order-service (gRPC). O checkout transitional ainda cobra localmente
+ * (payment-service sai na task 03) e notifica localmente (task 05); a saga
+ * orquestrada no order-service chega na task 04.
  */
 @Service
 public class OrderService {
 
-    private final OrderRepository orderRepository;
-    private final OrderItemRepository orderItemRepository;
-    private final OrderEventRepository orderEventRepository;
+    public record ItemView(long productId, String name, int quantity, BigDecimal unitPrice) {
+    }
+
+    public record OrderView(long id, long userId, String status, Instant createdAt,
+                            List<ItemView> items, BigDecimal total) {
+    }
+
+    private final OrderServiceGrpc.OrderServiceBlockingStub orderStub;
     private final CartService cartService;
     private final PaymentService paymentService;
     private final NotificationService notificationService;
 
-    public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
-                        OrderEventRepository orderEventRepository, CartService cartService,
-                        PaymentService paymentService, NotificationService notificationService) {
-        this.orderRepository = orderRepository;
-        this.orderItemRepository = orderItemRepository;
-        this.orderEventRepository = orderEventRepository;
+    public OrderService(OrderServiceGrpc.OrderServiceBlockingStub orderStub,
+                        CartService cartService, PaymentService paymentService,
+                        NotificationService notificationService) {
+        this.orderStub = orderStub;
         this.cartService = cartService;
         this.paymentService = paymentService;
         this.notificationService = notificationService;
     }
 
-    @Transactional
-    public Order checkout(long userId) {
+    /**
+     * Checkout transitional: carrinho via cart-service (gRPC) -> CreateOrder
+     * (pending + order.created no RabbitMQ) -> cobranca local -> ConfirmOrder
+     * (order.confirmed) -> notificacao local -> limpa o carrinho (gRPC).
+     */
+    public OrderView checkout(long userId) {
         var cart = cartService.get(userId);
         if (cart.items().isEmpty()) {
             throw new IllegalArgumentException("carrinho vazio: nada para fazer checkout");
         }
 
-        Order order = orderRepository.save(new Order(userId));
+        CreateOrderRequest.Builder create = CreateOrderRequest.newBuilder().setUserId(userId);
         for (var item : cart.items()) {
-            orderItemRepository.save(new OrderItem(order.getId(), item.productId(),
-                    item.name(), item.quantity(), item.unitPrice()));
+            create.addItems(toItemProto(item));
         }
-        order.setItems(orderItemRepository.findByOrderId(order.getId()));
+        OrderView order = toView(call(() -> orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .createOrder(create.build()).getOrder()));
 
-        paymentService.charge(order.getId(), order.getTotal());
-        order.setStatus(Order.Status.PAID);
-        orderRepository.save(order);
-        orderEventRepository.save(new OrderEvent(order.getId(), "PAID"));
+        paymentService.charge(order.id(), order.total());
 
-        notificationService.notifyOrderConfirmed(order);
-        order.setStatus(Order.Status.CONFIRMED);
-        orderRepository.save(order);
-        orderEventRepository.save(new OrderEvent(order.getId(), "CONFIRMED"));
+        long orderId = order.id();
+        order = toView(call(() -> orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .confirmOrder(ConfirmOrderRequest.newBuilder().setOrderId(orderId).build()).getOrder()));
 
-        cartService.clear(userId); // limpa o carrinho no cart-service via gRPC
+        notificationService.notifyOrderConfirmed(order.id(), order.userId(), order.total());
+
+        cartService.clear(userId);
         return order;
     }
 
-    public Order get(long orderId) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new IllegalArgumentException("pedido nao encontrado: " + orderId));
-        order.setItems(orderItemRepository.findByOrderId(orderId));
-        return order;
+    public OrderView get(long orderId) {
+        return toView(call(() -> orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .getOrder(GetOrderRequest.newBuilder().setOrderId(orderId).build()).getOrder()));
     }
 
-    public List<Order> listByUser(long userId) {
-        List<Order> orders = orderRepository.findByUserId(userId);
-        orders.forEach(o -> o.setItems(orderItemRepository.findByOrderId(o.getId())));
-        return orders;
+    public List<OrderView> listByUser(long userId) {
+        return call(() -> orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .listOrders(ListOrdersRequest.newBuilder().setUserId(userId).build()))
+                .getOrdersList().stream()
+                .map(this::toView)
+                .toList();
+    }
+
+    /** Cancela um pedido pendente (usado no fluxo de erro/compensacao). */
+    public OrderView cancel(long orderId) {
+        return toView(call(() -> orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .cancelOrder(CancelOrderRequest.newBuilder().setOrderId(orderId).build()).getOrder()));
+    }
+
+    private OrderProto.OrderItem toItemProto(CartService.ItemView item) {
+        return OrderProto.OrderItem.newBuilder()
+                .setProductId(item.productId())
+                .setName(item.name())
+                .setQuantity(item.quantity())
+                .setUnitPrice(item.unitPrice().doubleValue())
+                .build();
+    }
+
+    private <T> T call(java.util.function.Supplier<T> invocation) {
+        try {
+            return invocation.get();
+        } catch (StatusRuntimeException e) {
+            throw new IllegalStateException(
+                    "order-service falhou: " + e.getStatus().getCode() + " " + e.getStatus().getDescription());
+        }
+    }
+
+    private OrderView toView(Order order) {
+        List<ItemView> items = order.getItemsList().stream()
+                .map(i -> new ItemView(i.getProductId(), i.getName(), i.getQuantity(),
+                        BigDecimal.valueOf(i.getUnitPrice())))
+                .toList();
+        return new OrderView(order.getId(), order.getUserId(), order.getStatus(),
+                Instant.parse(order.getCreatedAt()), items, BigDecimal.valueOf(order.getTotal()));
     }
 }

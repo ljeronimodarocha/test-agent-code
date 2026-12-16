@@ -48,11 +48,13 @@ public class AuthFilter extends OncePerRequestFilter {
         try {
             long userId = tokenService.verifyUserId(header.substring(7));
             request.setAttribute("userId", userId);
-            chain.doFilter(request, response);
         } catch (Exception e) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write("{\"error\":\"token invalido ou expirado\"}");
+            return;
         }
+        // Fora do try: erros do controller nao sao confundidos com token invalido.
+        chain.doFilter(request, response);
     }
 }

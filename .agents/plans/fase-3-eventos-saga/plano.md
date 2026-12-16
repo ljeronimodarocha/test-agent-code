@@ -20,7 +20,7 @@ Extrair `cart`, `order` e `payment`, ligar o **RabbitMQ** para eventos assíncro
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [Extrair cart-service](tasks/01-extrair-cart-service.md) | Fase 2 | **concluída** |
-| 02 | [Extrair order-service](tasks/02-extrair-order-service.md) | 01 | pendente |
+| 02 | [Extrair order-service](tasks/02-extrair-order-service.md) | 01 | **concluída** |
 | 03 | [Extrair payment-service](tasks/03-extrair-payment-service.md) | 02 | pendente |
 | 04 | [Saga checkout](tasks/04-saga-checkout.md) | 02, 03 | pendente |
 | 05 | [Eventos e notification](tasks/05-eventos-e-notification.md) | 02, 04 | pendente |
