@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+// Contrato do notification-service (ROADMAP 3.6 + ADR-002).
+// ListNotifications devolve o historico de notificacoes simuladas.
+package notification;
+
+option java_package = "com.estudo.notification.grpc";
+option java_outer_classname = "NotificationProto";
+
+service NotificationService {
+  rpc ListNotifications (ListNotificationsRequest) returns (ListNotificationsResponse);
+}
+
+message NotificationRecord {
+  int64 id = 1;
+  string event_type = 2;   // order.created | order.confirmed | order.cancelled
+  string payload = 3;      // JSON do evento consumido
+  string status = 4;       // SENT | FAILED
+  string sent_at = 5;      // ISO-8601
+}
+
+message ListNotificationsRequest {
+  int32 limit = 1; // 0 = sem limite (default)
+}
+
+message ListNotificationsResponse {
+  repeated NotificationRecord notifications = 1;
+}

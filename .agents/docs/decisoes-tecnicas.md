@@ -66,10 +66,10 @@ Formato: **status → contexto → decisão → consequências**.
 
 ## ADR-009 — Notificações simuladas
 
-- **Status:** Aceita (detalhe em aberto — ver D-005)
+- **Status:** Aceita (persistência: D-005 resolvido — opção (b))
 - **Contexto:** Foco no padrão de eventos, não em provider de e-mail real.
 - **Decisão:** Notificações simuladas (log/console), com DLQ e retry/backoff.
-- **Consequências:** `notification-service` consome eventos; clarificar se persiste em `notifications`.
+- **Consequências:** `notification-service` consome eventos e persiste em `notifications` (D-005 opcao (b)).
 
 ## ADR-010 — Pastas de apoio à IA agrupadas em `.agents/`
 

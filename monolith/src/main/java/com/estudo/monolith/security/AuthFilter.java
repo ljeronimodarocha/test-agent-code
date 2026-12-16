@@ -18,7 +18,7 @@ import java.util.List;
 @Component
 public class AuthFilter extends OncePerRequestFilter {
 
-    private static final List<String> PROTECTED_PREFIXES = List.of("/cart", "/orders");
+    private static final List<String> PROTECTED_PREFIXES = List.of("/cart", "/orders", "/notifications");
 
     private final TokenService tokenService;
 

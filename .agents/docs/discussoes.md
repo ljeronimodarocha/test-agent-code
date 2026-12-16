@@ -62,7 +62,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Só log/console (stateless).
 - (b) Persistir em `notifications` + log (histórico consultável via ListNotifications).
 
-**Status:** Aberto. O plano menciona tabela `notifications` e `ListNotifications`, o que sugere (b). Clarificar.
+**Status:** Resolvido — opção (b). Os critérios da task 05 exigem persistência + `ListNotifications`, o que só a opção (b) atende. Implementado na Task 05: consume evento → log/console (simulação, ADR-009) + persiste em `notifications` (banco próprio, ADR-004).
 
 ---
 

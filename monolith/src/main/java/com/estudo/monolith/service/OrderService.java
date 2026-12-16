@@ -20,7 +20,9 @@ import java.util.concurrent.TimeUnit;
  * Pedidos do monolito apos a extracao (Fase 3 / Tasks 02-04): pedidos vivem no
  * order-service e a saga (ReserveStock + Charge + compensacao) e orquestrada
  * LA no order-service (ADR-006). O monolito so orquestra a interface:
- * carrinho -> CreateOrder (saga) -> notificacao local -> limpa carrinho.
+ * carrinho -> CreateOrder (saga) -> limpa carrinho. A notificacao virou
+ * ASSINCRONA (task 05): o order-service publica order.confirmed e o
+ * notification-service consome (nao ha notificacao local no checkout).
  */
 @Service
 public class OrderService {
@@ -34,19 +36,18 @@ public class OrderService {
 
     private final OrderServiceGrpc.OrderServiceBlockingStub orderStub;
     private final CartService cartService;
-    private final NotificationService notificationService;
 
     public OrderService(OrderServiceGrpc.OrderServiceBlockingStub orderStub,
-                        CartService cartService, NotificationService notificationService) {
+                        CartService cartService) {
         this.orderStub = orderStub;
         this.cartService = cartService;
-        this.notificationService = notificationService;
     }
 
     /**
      * Checkout transitional: carrinho via cart-service (gRPC) -> CreateOrder
      * (a saga roda no order-service: ReserveStock + Charge, confirmed/cancelled
-     * + eventos RabbitMQ). Se confirmado: notificacao local + limpa carrinho.
+     * + eventos RabbitMQ). Se confirmado: limpa carrinho. A notificacao eh
+     * consumida de forma assincrona pelo notification-service (task 05).
      */
     public OrderView checkout(long userId) {
         var cart = cartService.get(userId);
@@ -67,7 +68,6 @@ public class OrderService {
                     + " ficou em " + order.status() + " (carrinho preservado)");
         }
 
-        notificationService.notifyOrderConfirmed(order.id(), order.userId(), order.total());
         cartService.clear(userId);
         return order;
     }

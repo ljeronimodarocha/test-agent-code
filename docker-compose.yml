@@ -147,6 +147,25 @@ services:
       retries: 5
       start_period: 10s
 
+  # ADR-004: notification-service (Fase 3 / Task 05).
+  postgres-notification:
+    image: postgres:16
+    container_name: estudo-postgres-notification
+    ports:
+      - "5438:5432"
+    environment:
+      POSTGRES_USER: estudo
+      POSTGRES_PASSWORD: estudo
+      POSTGRES_DB: notification_db
+    volumes:
+      - postgres-notification-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudo -d notification_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   rabbitmq-data:
   postgres-data:
@@ -155,3 +174,4 @@ volumes:
   postgres-cart-data:
   postgres-order-data:
   postgres-payment-data:
+  postgres-notification-data:

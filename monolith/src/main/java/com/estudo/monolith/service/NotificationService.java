@@ -1,28 +1,41 @@
 package com.estudo.monolith.service;
 
-import com.estudo.monolith.domain.Notification;
-import com.estudo.monolith.repo.NotificationRepository;
+import com.estudo.monolith.grpc.GrpcClientConfig;
+import com.estudo.notification.grpc.NotificationProto.ListNotificationsRequest;
+import com.estudo.notification.grpc.NotificationServiceGrpc;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Notificacao simulada: persiste em notifications + log/console.
- * Na Fase 3 / Task 05 vira RabbitMQ + notification-service; a assinatura
- * ja nao depende do dominio Order (extraido na task 02).
+ * Notificacoes do monolito apos a extracao (Fase 3 / Task 05): a simulacao
+ * de envio e a persistencia vivem no notification-service (consome eventos
+ * do RabbitMQ, ADR-009 + D-005 opcao (b)). O monolito so delega a consulta
+ * do historico via gRPC ListNotifications (9095).
  */
 @Service
 public class NotificationService {
 
-    private final NotificationRepository notificationRepository;
-
-    public NotificationService(NotificationRepository notificationRepository) {
-        this.notificationRepository = notificationRepository;
+    public record NotificationView(long id, String eventType, String payload, String status, Instant sentAt) {
     }
 
-    public void notifyOrderConfirmed(long orderId, long userId, BigDecimal total) {
-        String message = "Pedido confirmado: id=" + orderId + " user=" + userId + " total=" + total;
-        notificationRepository.save(new Notification(orderId, message));
-        System.out.println("[notification] " + message);
+    private final NotificationServiceGrpc.NotificationServiceBlockingStub notificationStub;
+
+    public NotificationService(NotificationServiceGrpc.NotificationServiceBlockingStub notificationStub) {
+        this.notificationStub = notificationStub;
+    }
+
+    /** Historico de notificacoes (mais recentes primeiro); limit <= 0 = sem limite. */
+    public List<NotificationView> list(int limit) {
+        return notificationStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .listNotifications(ListNotificationsRequest.newBuilder().setLimit(limit).build())
+                .getNotificationsList()
+                .stream()
+                .map(n -> new NotificationView(n.getId(), n.getEventType(), n.getPayload(),
+                        n.getStatus(), Instant.parse(n.getSentAt())))
+                .toList();
     }
 }
