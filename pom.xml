@@ -35,5 +35,6 @@
     <module>grpc-lab</module>
     <module>jwt-lab</module>
     <module>rabbitmq-lab</module>
+    <module>monolith</module>
   </modules>
 </project>
