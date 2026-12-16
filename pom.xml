@@ -32,5 +32,6 @@
     <module>payment</module>
     <module>notification</module>
     <module>gateway</module>
+    <module>grpc-lab</module>
   </modules>
 </project>

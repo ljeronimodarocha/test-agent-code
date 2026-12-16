@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+option java_package = "com.estudo.grpclab.grpc";
+option java_outer_classname = "PingProto";
+
+// Servico de exemplo para validar gRPC (Fase 0 / Task 03).
+service PingService {
+  // Responde rapido; ecoa a metadata 'authorization' recebida.
+  rpc Ping (PingRequest) returns (PingResponse);
+  // Dorme ~2s; usado para demonstrar deadline (DEADLINE_EXCEEDED).
+  rpc SlowPing (PingRequest) returns (PingResponse);
+}
+
+message PingRequest {
+  string message = 1;
+}
+
+message PingResponse {
+  string pong = 1;
+  string echoed_metadata = 2;
+}
