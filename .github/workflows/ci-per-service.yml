@@ -1,0 +1,90 @@
+# CI/CD por servico (Fase 6 / Task 02). Mono-repo (ADR-008): cada servico e um
+# modulo top-level. Um job de "detect" mapeia os caminhos alterados para os
+# servicos afetados (dorny/paths-filter) e um job em matrix roda, PARA CADA
+# servico afetado: build + teste -> imagem -> publica no registry -> deploy
+# isolado no Kubernetes. Mudanca em <servico>/... so dispara esse servico;
+# mudanca em pom.xml (config compartilhada) dispara todos (pom.xml esta em cada
+# filtro). Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
+name: ci-per-service
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            auth:
+              - 'auth/**'
+              - 'pom.xml'
+            catalog:
+              - 'catalog/**'
+              - 'pom.xml'
+            cart:
+              - 'cart/**'
+              - 'pom.xml'
+            order:
+              - 'order/**'
+              - 'pom.xml'
+            payment:
+              - 'payment/**'
+              - 'pom.xml'
+            notification:
+              - 'notification/**'
+              - 'pom.xml'
+            gateway:
+              - 'gateway/**'
+              - 'pom.xml'
+
+  build-test-deploy:
+    needs: detect
+    if: ${{ needs.detect.outputs.services != '[]' && needs.detect.outputs.services != '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.detect.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: maven
+
+      # 1) build + teste do servico (modulo standalone; sem deps inter-modulo).
+      - name: Build + test
+        run: mvn -B -pl "${{ matrix.service }}" test
+
+      # 2) imagem docker do servico.
+      - name: Build image
+        run: docker build -t "estudo/${{ matrix.service }}:${{ github.sha }}" "${{ matrix.service }}/"
+
+      # 3) publica no registry (GHCR) por servico.
+      - name: Publish image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "estudo/${{ matrix.service }}:${{ github.sha }}" "ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
+          docker push "ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
+
+      # 4) deploy isolado no Kubernetes (so o deployment do servico).
+      - name: Deploy (isolated)
+        if: ${{ github.ref == 'refs/heads/main' }}
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
+        run: |
+          echo "$KUBECONFIG_DATA" > kubeconfig.yaml
+          export KUBECONFIG=kubeconfig.yaml
+          kubectl -n estudo set image "deployment/${{ matrix.service }}" \
+            "${{ matrix.service }}=ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
+          kubectl -n estudo rollout status "deployment/${{ matrix.service }}" --timeout=120s
