@@ -28,6 +28,12 @@ spec:
             - {name: JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
             - {name: GRPC_SERVICE_CATALOG_HOST, value: "catalog"}
             - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
+            - {name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=50"}
+          resources:
+            requests:
+              memory: "512Mi"
+            limits:
+              memory: "512Mi"
           readinessProbe:
             httpGet: {path: /actuator/health, port: mgmt}
             initialDelaySeconds: 20

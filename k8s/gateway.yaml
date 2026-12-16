@@ -29,6 +29,12 @@ spec:
             - {name: GRPC_SERVICE_ORDER_HOST, value: "order"}
             - {name: GRPC_SERVICE_NOTIFICATION_HOST, value: "notification"}
             - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
+            - {name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=50"}
+          resources:
+            requests:
+              memory: "512Mi"
+            limits:
+              memory: "512Mi"
           readinessProbe:
             httpGet: {path: /actuator/health, port: http}
             initialDelaySeconds: 20

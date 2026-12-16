@@ -205,6 +205,19 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-016 — Limit de memória dos pods no cluster (apps Java: 256Mi → 512Mi)
+
+**Contexto:** outro agent limitou os pods a `resources 256Mi` + `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=60` (mudança em `k8s/`). Os **6 apps Java OOMKillaram (exit 137)**: footprint real medido ~500–590Mi/pod (pods antigos sem limit); heap a 60% (153Mi) + off-heap (metaspace/netty-gRPC/code cache ~200Mi) estoura 256Mi. Infra (postgres/rabbitmq/redis) e observabilidade rodam bem em 256Mi (rabbitmq ~240Mi/256Mi, apertado mas funcional). Baixar o heap para 50% ainda OOMou (só gateway/payment sobreviveram) — o off-heap quase sozinho ocupa ~200Mi.
+
+**Opções:**
+- (a) **Subir apps para 512Mi** (heap 50% = 256Mi + off-heap ~200Mi = ~456Mi, com folga) — reflete o footprint real (~500Mi).
+- (b) Forçar caber em 256Mi (`MaxRAMPercentage=30` + `MaxMetaspaceSize`/`MaxDirectMemorySize`) — respeita os 256MB, mas frágil (risco de GC pressure / OOM de metaspace ou buffer direto).
+- (c) Só baixar o heap% dentro de 256Mi — insuficiente (off-heap sozinho já nearly enche 256Mi).
+
+**Status:** Fechado como **(a)** — apps (`auth/cart/catalog/gateway/notification/order/payment`) → `resources 512Mi` (request=limit) + `MaxRAMPercentage=50`; **infra/observabilidade mantidos em 256Mi** (rodam bem). 7 apps `1/1 Running`. Motivo: os apps precisam ~500Mi reais; 256Mi é ~metade. Reabrir só com novo ADR.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

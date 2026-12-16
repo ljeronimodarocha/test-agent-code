@@ -32,6 +32,12 @@ spec:
             - {name: SPRING_RABBITMQ_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-user}}}
             - {name: SPRING_RABBITMQ_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-pass}}}
             - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
+            - {name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=50"}
+          resources:
+            requests:
+              memory: "512Mi"
+            limits:
+              memory: "512Mi"
           readinessProbe:
             httpGet: {path: /actuator/health, port: mgmt}
             initialDelaySeconds: 20

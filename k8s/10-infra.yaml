@@ -24,6 +24,11 @@ spec:
               valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-user}}
             - name: RABBITMQ_DEFAULT_PASS
               valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-pass}}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5672
             - containerPort: 15672
@@ -64,6 +69,11 @@ spec:
       containers:
         - name: redis
           image: redis:7-alpine
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 6379
           readinessProbe:
@@ -104,6 +114,11 @@ spec:
             - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: POSTGRES_DB, value: "auth_db"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5432
           volumeMounts:
@@ -148,6 +163,11 @@ spec:
             - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: POSTGRES_DB, value: "catalog_db"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5432
           volumeMounts:
@@ -192,6 +212,11 @@ spec:
             - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: POSTGRES_DB, value: "cart_db"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5432
           volumeMounts:
@@ -236,6 +261,11 @@ spec:
             - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: POSTGRES_DB, value: "order_db"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5432
           volumeMounts:
@@ -280,6 +310,11 @@ spec:
             - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: POSTGRES_DB, value: "payment_db"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5432
           volumeMounts:
@@ -324,6 +359,11 @@ spec:
             - {name: POSTGRES_USER, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
             - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
             - {name: POSTGRES_DB, value: "notification_db"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - containerPort: 5432
           volumeMounts:

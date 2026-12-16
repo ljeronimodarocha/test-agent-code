@@ -21,6 +21,11 @@ spec:
           image: jaegertracing/all-in-one:1.57
           env:
             - {name: COLLECTOR_OTLP_ENABLED, value: "true"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - {name: ui, containerPort: 16686}
             - {name: otlp-grpc, containerPort: 4317}
@@ -87,6 +92,11 @@ spec:
             - "--config.file=/etc/prometheus/prometheus.yml"
             - "--storage.tsdb.path=/prometheus"
             - "--storage.tsdb.retention.time=12h"
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - {name: http, containerPort: 9090}
           volumeMounts:
@@ -239,6 +249,11 @@ spec:
             - {name: GF_SECURITY_ADMIN_USER, value: "admin"}
             - {name: GF_SECURITY_ADMIN_PASSWORD, value: "admin"}
             - {name: GF_USERS_ALLOW_SIGN_UP, value: "false"}
+          resources:
+            requests:
+              memory: "256Mi"
+            limits:
+              memory: "256Mi"
           ports:
             - {name: http, containerPort: 3000}
           volumeMounts:
