@@ -20,13 +20,13 @@ Construir um app Spring Boot **com tudo** (auth, catalog, cart, order, payment, 
 |---|---|---|---|
 | 01 | [App monolítico](tasks/01-app-monolito.md) | Fase 0 | **concluída** |
 | 02 | [Schema com Flyway](tasks/02-schema-flyway.md) | 01 | **concluída** |
-| 03 | [Registro da dor](tasks/03-registro-da-dor.md) | 01, 02 | pendente |
+| 03 | [Registro da dor](tasks/03-registro-da-dor.md) | 01, 02 | **concluída** |
 
 ## Critérios de sucesso da fase
 
-- [ ] Um único app Spring Boot sobe e atende o fluxo: registrar → carrinho → checkout → pagamento → notificação.
-- [ ] Um único Postgres contém todas as tabelas do domínio.
-- [ ] Documento de "dor" escrito, citando deploy, schema compartilhado e escala acoplada.
+- [x] Um único app Spring Boot sobe e atende o fluxo: registrar → carrinho → checkout → pagamento → notificação.
+- [x] Um único Postgres contém todas as tabelas do domínio.
+- [x] Documento de "dor" escrito, citando deploy, schema compartilhado e escala acoplada.
 
 ## Referências
 

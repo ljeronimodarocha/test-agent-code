@@ -90,6 +90,27 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-008 — Registro da dor do monólito (Fase 1 concluída)
+
+**Contexto:** A Fase 1 construiu o monólito de referência (módulo `monolith`: auth/catalog/cart/order/payment/notification num único processo + Postgres único `estudo` com 11 tabelas via Flyway). As dores do `ROADMAP.md` §1 foram sentidas na prática:
+
+1. **Deploy único** — qualquer mudança exige redesployar tudo. Exemplo real: adicionar o campo `stock`/tabela `stock` (task 02) obrigou a reconstruir o POM raiz, o módulo inteiro e reiniciar o único processo (porta 8085); não há como publicar só o catálogo.
+2. **Schema gigante compartilhado** — acoplamento de dados. Exemplo real: as 11 tabelas vivem no mesmo banco `estudo`; `cart_items.product_id` e `orders.user_id` são FKs para tabelas de "outros domínios" — a extração do cart-service precisará cortar essas FKs (ver questão de rollback de Flyway nas Questões abertas).
+3. **Escala acoplada** — pico de leitura de catálogo exige escalar o app inteiro. Exemplo: `ListProducts` roda no mesmo processo que checkout/pagamento; escalar catálogo = escalar auth/cart/order/payment junto.
+4. **Falta de isolamento de falhas** — um bug derruba o fluxo. Exemplo real: `PaymentService.charge` tem `Thread.sleep(200)` dentro do checkout transacional (`@Transactional`); uma falha no payment rollbacka o pedido inteiro e derruba o request; não há compensação.
+5. **Times bloqueados** — um repo/schema = conflitos e fila de merge. Exemplo: dois "times" editando a mesma migration `V1__schema_inicial.sql` e o mesmo `pom.xml` do módulo colidem no mesmo arquivo.
+
+**Opções (como resolver cada dor na extração):**
+- Deploy único → **deployável por serviço**: cada serviço (auth, catalog, cart, order, payment, notification) publica seu próprio artefato (Fases 2–6).
+- Schema gigante → **Postgres por serviço** (ADR-004): cada serviço dono do seu schema — auth→`users`; catalog→`products/categories/stock`; cart→`carts/cart_items`; order→`orders/order_items/order_events`; payment→`payments`; notification→`notifications`. Cortar FKs cross-domínio (gRPC/eventos no lugar).
+- Escala acoplada → **catalog-service escala sozinho** (leitura pesada), com cache Redis + paginação (extra didático do plano).
+- Falta de isolamento → **gRPC com deadlines/retries + saga orquestrada** no order-service com compensação (D-002 fechado: orquestrador).
+- Times bloqueados → **mono-repo com módulo por serviço** (ADR-008) + schema próprio: cada time mexe só no seu módulo/migration.
+
+**Status:** Registrado. Serve de referência (baseline) para a extração das Fases 2–6; cada dor mapeada ao serviço que a resolve.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?
