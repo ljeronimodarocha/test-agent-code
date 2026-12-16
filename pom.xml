@@ -33,5 +33,6 @@
     <module>notification</module>
     <module>gateway</module>
     <module>grpc-lab</module>
+    <module>jwt-lab</module>
   </modules>
 </project>

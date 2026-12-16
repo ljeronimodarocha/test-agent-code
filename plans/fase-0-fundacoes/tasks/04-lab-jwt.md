@@ -1,7 +1,7 @@
 # Task 04 — Lab JWT
 
 **Plano:** `plans/fase-0-fundacoes/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** 01
 
 ## Objetivo
@@ -18,10 +18,16 @@ Validar o padrão de autenticação: emitir JWT (access/refresh) e validar num s
 
 ## Critérios de aceitação
 
-- [ ] Emissão de access/refresh funcionando.
-- [ ] Validação de assinatura e expiração funcionando.
-- [ ] Demonstração de propagação (token lido e validado fora do emissor).
+- [x] Emissão de access/refresh funcionando.
+- [x] Validação de assinatura e expiração funcionando.
+- [x] Demonstração de propagação (token lido e validado fora do emissor).
 
 ## Notas
 
 ADR-005. Na Fase 4 isso vira a validação no gateway + propagação em metadata gRPC.
+
+**Execução (concluída):**
+- Módulo `jwt-lab` no mono-repo: jjwt **0.12.6** (HS256) + `spring-security-crypto` (bcrypt) + `spring-jcl` (commons-logging em runtime).
+- `TokenService`: emite access (15 min) e refresh (7 dias) com claims `sub`, `roles`, `type`, `exp`, `iat`, `iss`, `jti`; `validate()` checa assinatura + expiração.
+- `JwtLabMain` rodou todos os cenários: login bcrypt ✓; emissão access/refresh com claims ✓; propagação em metadata `authorization: Bearer <token>` validada por um "segundo serviço" ✓; token expirado → `ExpiredJwtException` ✓; payload adulterado → `SignatureException` ✓.
+- APIs do jjwt 0.12 confirmadas via javap (`Keys.hmacShaKeyFor` → `javax.crypto.SecretKey`; `verifyWith`; `parseSignedClaims`).

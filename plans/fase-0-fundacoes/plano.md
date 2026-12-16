@@ -21,7 +21,7 @@ Montar a base de infra e validar os padrões que todos os serviços usarão (gRP
 | 01 | [Setup do mono-repo](tasks/01-setup-monorepo.md) | — | **concluída** |
 | 02 | [Infra Docker Compose](tasks/02-infra-docker-compose.md) | 01 | **concluída** |
 | 03 | [Lab gRPC](tasks/03-lab-grpc.md) | 01 | **concluída** |
-| 04 | [Lab JWT](tasks/04-lab-jwt.md) | 01 | pendente |
+| 04 | [Lab JWT](tasks/04-lab-jwt.md) | 01 | **concluída** |
 | 05 | [Lab RabbitMQ](tasks/05-lab-rabbitmq.md) | 01, 02 | pendente |
 
 ## Critérios de sucesso da fase
