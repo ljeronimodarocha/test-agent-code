@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.catalog.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +10,7 @@ import jakarta.persistence.Transient;
 
 import java.math.BigDecimal;
 
-/** Produto do catalogo. Tabela: products. */
+/** Produto. Tabela: products. */
 @Entity
 @Table(name = "products")
 public class Product {
@@ -66,6 +66,18 @@ public class Product {
 
     public int getStock() {
         return stock;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public void setPrice(BigDecimal price) {
+        this.price = price;
     }
 
     public void setStock(int stock) {

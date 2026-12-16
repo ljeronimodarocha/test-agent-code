@@ -37,8 +37,8 @@ public class CartService {
         Cart cart = findOrCreate(userId);
         // substitui item existente do mesmo produto (semantica do monolito)
         cartItemRepository.deleteByCartIdAndProductId(cart.getId(), productId);
-        cartItemRepository.save(new CartItem(cart.getId(), product.getId(), product.getName(),
-                quantity, product.getPrice()));
+        cartItemRepository.save(new CartItem(cart.getId(), product.id(), product.name(),
+                quantity, product.price()));
         return get(userId);
     }
 

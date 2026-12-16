@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.catalog.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Categoria de produto. Tabela: categories. */
+/** Categoria. Tabela: categories. */
 @Entity
 @Table(name = "categories")
 public class Category {

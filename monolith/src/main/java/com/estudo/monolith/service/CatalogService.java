@@ -1,79 +1,103 @@
 package com.estudo.monolith.service;
 
-import com.estudo.monolith.domain.Category;
-import com.estudo.monolith.domain.Product;
-import com.estudo.monolith.domain.Stock;
-import com.estudo.monolith.repo.CategoryRepository;
-import com.estudo.monolith.repo.ProductRepository;
-import com.estudo.monolith.repo.StockRepository;
+import com.estudo.catalog.grpc.CatalogProto.CreateProductRequest;
+import com.estudo.catalog.grpc.CatalogProto.CreateProductResponse;
+import com.estudo.catalog.grpc.CatalogProto.DeleteProductRequest;
+import com.estudo.catalog.grpc.CatalogProto.GetProductRequest;
+import com.estudo.catalog.grpc.CatalogProto.ListProductsRequest;
+import com.estudo.catalog.grpc.CatalogProto.ListProductsResponse;
+import com.estudo.catalog.grpc.CatalogProto.Product;
+import com.estudo.catalog.grpc.CatalogProto.ReserveStockRequest;
+import com.estudo.catalog.grpc.CatalogProto.UpdateProductRequest;
+import com.estudo.catalog.grpc.CatalogServiceGrpc;
+import io.grpc.StatusRuntimeException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
-/** Catalogo: CRUD de produtos + listagem. Persistencia: products + categories + stock. */
+/**
+ * Catalogo do monolito apos a extracao (Fase 2 / Task 02): tudo delega ao
+ * catalog-service via gRPC (chamada sincrona com deadline). O monolito nao
+ * acessa mais o banco de catalogo (products/categories/stock removidos).
+ */
 @Service
 public class CatalogService {
 
-    private static final String DEFAULT_CATEGORY = "geral";
+    private static final long DEADLINE_SECONDS = 2;
 
-    private final ProductRepository productRepository;
-    private final CategoryRepository categoryRepository;
-    private final StockRepository stockRepository;
+    private final CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub;
 
-    public CatalogService(ProductRepository productRepository, CategoryRepository categoryRepository,
-                          StockRepository stockRepository) {
-        this.productRepository = productRepository;
-        this.categoryRepository = categoryRepository;
-        this.stockRepository = stockRepository;
+    public CatalogService(CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub) {
+        this.catalogStub = catalogStub;
     }
 
-    public List<Product> list() {
-        List<Product> products = productRepository.findAll();
-        products.forEach(p -> p.setStock(stockRepository.findByProductId(p.getId())
-                .map(Stock::getQuantity).orElse(0)));
-        return products;
+    public record ProductView(long id, String name, String description,
+                              BigDecimal price, String category, int stock) {
     }
 
-    @Transactional
-    public Product get(long id) {
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("produto nao encontrado: " + id));
-        product.setStock(stockRepository.findByProductId(id).map(Stock::getQuantity).orElse(0));
-        return product;
+    public List<ProductView> list() {
+        ListProductsResponse response = call(() -> catalogStub
+                .withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .listProducts(ListProductsRequest.newBuilder()
+                        .setPage(0).setPageSize(100).build()));
+        return response.getProductsList().stream()
+                .map(this::toView)
+                .toList();
     }
 
-    @Transactional
-    public Product create(String name, String description, BigDecimal price, int stock) {
-        Category category = categoryRepository.findByName(DEFAULT_CATEGORY)
-                .orElseGet(() -> categoryRepository.save(new Category(DEFAULT_CATEGORY)));
-        Product product = productRepository.save(new Product(name, description, price, category.getId()));
-        stockRepository.save(new Stock(product.getId(), stock));
-        product.setStock(stock);
-        return product;
+    public ProductView get(long id) {
+        return toView(call(() -> catalogStub
+                .withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .getProduct(GetProductRequest.newBuilder().setId(id).build())).getProduct());
     }
 
-    @Transactional
-    public Product update(long id, String name, String description, BigDecimal price, int stock) {
-        Product existing = productRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("produto nao encontrado: " + id));
-        Long categoryId = existing.getCategoryId();
-        stockRepository.findByProductId(id).ifPresent(stockRepository::delete);
-        productRepository.delete(existing);
-        Product updated = productRepository.save(new Product(name, description, price, categoryId));
-        stockRepository.save(new Stock(updated.getId(), stock));
-        updated.setStock(stock);
-        return updated;
+    public ProductView create(String name, String description, BigDecimal price, int stock) {
+        Product product = call(() -> catalogStub
+                .withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .createProduct(CreateProductRequest.newBuilder()
+                        .setName(name).setDescription(description == null ? "" : description)
+                        .setPrice(price.doubleValue()).setStock(stock).build())).getProduct();
+        return toView(product);
     }
 
-    @Transactional
+    public ProductView update(long id, String name, String description, BigDecimal price, int stock) {
+        Product product = call(() -> catalogStub
+                .withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .updateProduct(UpdateProductRequest.newBuilder()
+                        .setId(id).setName(name)
+                        .setDescription(description == null ? "" : description)
+                        .setPrice(price.doubleValue()).setStock(stock).build())).getProduct();
+        return toView(product);
+    }
+
     public boolean delete(long id) {
-        if (!productRepository.existsById(id)) {
-            return false;
+        return call(() -> catalogStub
+                .withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .deleteProduct(DeleteProductRequest.newBuilder().setId(id).build())).getDeleted();
+    }
+
+    /** Reserva de estoque (preparacao para a saga da Fase 3, ADR-006). */
+    public boolean reserveStock(long productId, int quantity) {
+        return call(() -> catalogStub
+                .withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .reserveStock(ReserveStockRequest.newBuilder()
+                        .setProductId(productId).setQuantity(quantity).build())).getReserved();
+    }
+
+    private <T> T call(java.util.function.Supplier<T> invocation) {
+        try {
+            return invocation.get();
+        } catch (StatusRuntimeException e) {
+            throw new IllegalStateException(
+                    "catalog-service falhou: " + e.getStatus().getCode() + " " + e.getStatus().getDescription());
         }
-        stockRepository.findByProductId(id).ifPresent(stockRepository::delete);
-        productRepository.deleteById(id);
-        return true;
+    }
+
+    private ProductView toView(Product product) {
+        return new ProductView(product.getId(), product.getName(),
+                product.getDescription().isEmpty() ? null : product.getDescription(),
+                BigDecimal.valueOf(product.getPrice()), product.getCategory(), product.getStock());
     }
 }

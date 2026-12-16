@@ -1,6 +1,6 @@
-package com.estudo.monolith.repo;
+package com.estudo.catalog.repo;
 
-import com.estudo.monolith.domain.Category;
+import com.estudo.catalog.domain.Category;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

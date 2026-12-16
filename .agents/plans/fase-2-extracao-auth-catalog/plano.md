@@ -19,14 +19,14 @@ Extrair **dois** serviços do monólito — `auth-service` e `catalog-service` �
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [Extrair auth-service](tasks/01-extrair-auth-service.md) | Fase 1 | **concluída** |
-| 02 | [Extrair catalog-service](tasks/02-extrair-catalog-service.md) | 01 | pendente |
+| 02 | [Extrair catalog-service](tasks/02-extrair-catalog-service.md) | 01 | **concluída** |
 
 ## Critérios de sucesso da fase
 
-- [ ] `auth-service` sobe com seu próprio Postgres e expõe Register/Login/Refresh/GetMe via gRPC.
-- [ ] `catalog-service` sobe com seu próprio Postgres + Redis e expõe o CRUD/ReserveStock via gRPC.
-- [ ] Nenhum serviço lê o schema do vizinho (auth não vê catalog e vice-versa).
-- [ ] Monólito delega auth e catalog aos serviços extraídos (via gRPC).
+- [x] `auth-service` sobe com seu próprio Postgres e expõe Register/Login/Refresh/GetMe via gRPC.
+- [x] `catalog-service` sobe com seu próprio Postgres + Redis e expõe o CRUD/ReserveStock via gRPC.
+- [x] Nenhum serviço lê o schema do vizinho (auth não vê catalog e vice-versa).
+- [x] Monólito delega auth e catalog aos serviços extraídos (via gRPC).
 
 ## Referências
 

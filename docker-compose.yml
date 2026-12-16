@@ -59,7 +59,39 @@ services:
       retries: 5
       start_period: 10s
 
+  # ADR-004: catalog-service (Fase 2 / Task 02).
+  postgres-catalog:
+    image: postgres:16
+    container_name: estudo-postgres-catalog
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_USER: estudo
+      POSTGRES_PASSWORD: estudo
+      POSTGRES_DB: catalog_db
+    volumes:
+      - postgres-catalog-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudo -d catalog_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # Cache Redis do catalog-service (extra didatico da Fase 2 / Task 02).
+  redis:
+    image: redis:7-alpine
+    container_name: estudo-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   rabbitmq-data:
   postgres-data:
   postgres-auth-data:
+  postgres-catalog-data:

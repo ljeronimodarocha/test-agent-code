@@ -1,11 +1,12 @@
 package com.estudo.monolith.web;
 
-import com.estudo.monolith.domain.Product;
 import com.estudo.monolith.service.CatalogService;
+import com.estudo.monolith.service.CatalogService.ProductView;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,7 +15,9 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-/** Catalogo: CRUD de produtos + listagem. */
+/**
+ * Catalogo do monolito: delega ao catalog-service via gRPC (Fase 2 / Task 02).
+ */
 @RestController
 @RequestMapping("/products")
 public class CatalogController {
@@ -29,18 +32,23 @@ public class CatalogController {
     }
 
     @GetMapping
-    public List<Product> list() {
+    public List<ProductView> list() {
         return catalogService.list();
     }
 
     @GetMapping("/{id}")
-    public Product get(@PathVariable long id) {
+    public ProductView get(@PathVariable long id) {
         return catalogService.get(id);
     }
 
     @PostMapping
-    public Product create(@RequestBody ProductRequest request) {
+    public ProductView create(@RequestBody ProductRequest request) {
         return catalogService.create(request.name(), request.description(), request.price(), request.stock());
+    }
+
+    @PutMapping("/{id}")
+    public ProductView update(@PathVariable long id, @RequestBody ProductRequest request) {
+        return catalogService.update(id, request.name(), request.description(), request.price(), request.stock());
     }
 
     @DeleteMapping("/{id}")

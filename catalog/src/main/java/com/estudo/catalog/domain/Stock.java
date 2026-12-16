@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.catalog.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
