@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Logs estruturados em JSON (Fase 5 / Task 01). Cada linha de log sai com:
+  timestamp, level, logger, message e os campos do MDC (ex.: requestId posto
+  pelo JwtAuthInterceptor a cada chamada gRPC) + campo fixo 'service'.
+  Insumo para a Fase 6 (Prometheus/Grafana/OTel).
+-->
+<configuration>
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <customFields>{"service":"auth-service"}</customFields>
+    </encoder>
+  </appender>
+  <root level="INFO">
+    <appender-ref ref="JSON"/>
+  </root>
+</configuration>

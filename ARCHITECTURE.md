@@ -48,7 +48,7 @@ Extras didáticos por serviço:
 - **Mensageria:** Spring AMQP (RabbitMQ) — exchange por evento (topic), DLQ configurada.
 - **Banco por serviço:** Postgres (1 container por serviço) + Spring Data JPA/Flyway por serviço.
 - **Docker Compose:** 6 serviços + RabbitMQ + gateway + bancos.
-- **Observabilidade mínima:** logs estruturados + health endpoint (actuator) em cada serviço.
+- **Observabilidade mínima:** logs estruturados (JSON via logback + logstash-logback-encoder, campo `service` + `requestId` no MDC) + health endpoint (actuator) em cada serviço — HTTP de observacao: auth 8090, catalog 8091, cart 8092, order 8093, payment 8094, notification 8095, gateway 8088.
 
 ## 5. Fluxo principal (checkout)
 

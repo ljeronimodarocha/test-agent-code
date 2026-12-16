@@ -10,6 +10,9 @@ import com.estudo.gateway.support.RestSupport;
 import io.grpc.StatusRuntimeException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,6 +23,7 @@ import org.springframework.web.server.ServerWebExchange;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 
 /**
@@ -40,6 +44,8 @@ import java.util.function.Function;
  */
 @Component
 public class GrpcBridge {
+
+    private static final Logger log = LoggerFactory.getLogger(GrpcBridge.class);
 
     private final Map<String, Function<ServerWebExchange, Mono<Void>>> registry;
     private final RestSupport support;
@@ -66,10 +72,18 @@ public class GrpcBridge {
         }
         // fromCallable + flatMap: captura tambem excessoes sincronas lancadas
         // pelo handler (ex.: UnauthorizedException em userId()) antes do Mono.
+        // Fase 5 / Task 01: requestId no MDC — log estruturado com contexto.
         return (exchange, chain) -> Mono.fromCallable(() -> {
-            Claims claims = validateBearer(exchange);
-            enforcePolicy(routeName, claims);
-            return handler.apply(exchange);
+            MDC.put("requestId", UUID.randomUUID().toString());
+            try {
+                Claims claims = validateBearer(exchange);
+                enforcePolicy(routeName, claims);
+                log.info("roteando rota {} ({} {})", routeName,
+                        exchange.getRequest().getMethod(), exchange.getRequest().getPath().value());
+                return handler.apply(exchange);
+            } finally {
+                MDC.clear();
+            }
         })
                 .flatMap(mono -> mono)
                 .onErrorResume(error -> support.writeJson(exchange, statusOf(error), errorBody(error)));

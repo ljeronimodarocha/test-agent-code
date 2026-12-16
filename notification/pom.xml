@@ -25,8 +25,23 @@
     <!-- gRPC server (ADR-001/002: net.devh) -->
     <dependency>
       <groupId>net.devh</groupId>
-<artifactId>grpc-server-spring-boot-starter</artifactId>
+      <artifactId>grpc-server-spring-boot-starter</artifactId>
       <version>${net-devh.version}</version>
+    </dependency>
+
+    <!-- Observabilidade (Fase 5 / Task 01): actuator + logs estruturados JSON -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>net.logstash.logback</groupId>
+      <artifactId>logstash-logback-encoder</artifactId>
+      <version>8.0</version>
     </dependency>
 
     <!-- Validacao de JWT propagado (ADR-005 / Fase 4 Task 02) -->

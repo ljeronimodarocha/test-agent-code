@@ -28,6 +28,17 @@
       <version>${spring-cloud.version}</version>
     </dependency>
 
+    <!-- Observabilidade (Fase 5 / Task 01): actuator + logs estruturados JSON -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>net.logstash.logback</groupId>
+      <artifactId>logstash-logback-encoder</artifactId>
+      <version>8.0</version>
+    </dependency>
+
     <!-- Cliente gRPC: o gateway e a unica borda; interno e todo gRPC -->
     <dependency>
       <groupId>io.grpc</groupId>
