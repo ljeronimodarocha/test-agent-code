@@ -13,8 +13,11 @@ import com.estudo.order.grpc.PaymentClientConfig;
 import com.estudo.order.repo.OrderEventRepository;
 import com.estudo.order.repo.OrderItemRepository;
 import com.estudo.order.repo.OrderRepository;
+import com.estudo.order.security.JwtAuthInterceptor;
 import com.estudo.payment.grpc.PaymentProto.ChargeRequest;
 import com.estudo.payment.grpc.PaymentServiceGrpc;
+import io.grpc.CallCredentials;
+import io.grpc.Metadata;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +25,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -61,6 +65,31 @@ public class OrderService {
         this.paymentStub = paymentStub;
     }
 
+    /**
+     * Propaga o Authorization recebido (metadata 'authorization', ADR-005 /
+     * Fase 4 Task 02) nas chamadas internas da saga (catalog/payment). O
+     * valor vem do Context posto pelo JwtAuthInterceptor — mesmo padrao do
+     * lab gRPC da Fase 0 (servico A -> metadata -> servico B).
+     */
+    private CallCredentials propagatedAuthorization() {
+        String authorization = JwtAuthInterceptor.AUTH_CONTEXT_KEY.get();
+        return new CallCredentials() {
+            @Override
+            public void applyRequestMetadata(RequestInfo requestInfo, Executor appExecutor,
+                                             MetadataApplier applier) {
+                Metadata headers = new Metadata();
+                if (authorization != null && !authorization.isBlank()) {
+                    headers.put(JwtAuthInterceptor.AUTHORIZATION, authorization);
+                }
+                applier.apply(headers);
+            }
+
+            @Override
+            public void thisUsesUnstableApi() {
+            }
+        };
+    }
+
     /** Cria pedido PENDING + publica order.created, e dispara a saga. */
     @Transactional
     public OrderView create(long userId, List<ItemView> items) {
@@ -93,6 +122,7 @@ public class OrderService {
             for (ItemView item : items) {
                 boolean ok = catalogStub
                         .withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                        .withCallCredentials(propagatedAuthorization())
                         .reserveStock(ReserveStockRequest.newBuilder()
                                 .setProductId(item.productId()).setQuantity(item.quantity()).build())
                         .getReserved();
@@ -105,6 +135,7 @@ public class OrderService {
             BigDecimal total = total(order);
             var charge = paymentStub
                     .withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                    .withCallCredentials(propagatedAuthorization())
                     .charge(ChargeRequest.newBuilder()
                             .setOrderId(order.getId())
                             .setAmount(total.doubleValue())
@@ -130,6 +161,7 @@ public class OrderService {
         for (ItemView item : reserved) {
             try {
                 catalogStub.withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                        .withCallCredentials(propagatedAuthorization())
                         .releaseStock(ReleaseStockRequest.newBuilder()
                                 .setProductId(item.productId()).setQuantity(item.quantity()).build());
             } catch (Exception e) {
@@ -139,6 +171,7 @@ public class OrderService {
         if (charged) {
             try {
                 paymentStub.withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                        .withCallCredentials(propagatedAuthorization())
                         .refund(com.estudo.payment.grpc.PaymentProto.RefundRequest.newBuilder()
                                 .setOrderId(order.getId()).build());
             } catch (Exception e) {

@@ -52,8 +52,8 @@ public class CatalogAdapter extends AbstractRestAdapter {
     }
 
     private Mono<Void> list(ServerWebExchange exchange) {
-        return Mono.fromCallable(() -> catalogStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+        return Mono.fromCallable(() -> propagate(catalogStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .listProducts(ListProductsRequest.newBuilder().setPage(0).setPageSize(100).build()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(response -> support.writeJson(exchange, HttpStatus.OK,
@@ -62,8 +62,8 @@ public class CatalogAdapter extends AbstractRestAdapter {
 
     private Mono<Void> get(ServerWebExchange exchange) {
         long id = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> catalogStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+        return Mono.fromCallable(() -> propagate(catalogStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getProduct(GetProductRequest.newBuilder().setId(id).build()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(response -> support.writeJson(exchange, HttpStatus.OK, toView(response.getProduct())));
@@ -76,8 +76,8 @@ public class CatalogAdapter extends AbstractRestAdapter {
                     .setDescription(descriptionOf(body))
                     .setPrice(requiredNumber(body, "price"))
                     .setStock((int) requiredNumber(body, "stock"));
-            return Mono.fromCallable(() -> catalogStub
-                    .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+            return Mono.fromCallable(() -> propagate(catalogStub
+                    .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .createProduct(request.build()))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(response -> support.writeJson(exchange, HttpStatus.OK, toView(response.getProduct())));
@@ -93,8 +93,8 @@ public class CatalogAdapter extends AbstractRestAdapter {
                     .setDescription(descriptionOf(body))
                     .setPrice(requiredNumber(body, "price"))
                     .setStock((int) requiredNumber(body, "stock"));
-            return Mono.fromCallable(() -> catalogStub
-                    .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+            return Mono.fromCallable(() -> propagate(catalogStub
+                    .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .updateProduct(request.build()))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMap(response -> support.writeJson(exchange, HttpStatus.OK, toView(response.getProduct())));
@@ -103,8 +103,8 @@ public class CatalogAdapter extends AbstractRestAdapter {
 
     private Mono<Void> delete(ServerWebExchange exchange) {
         long id = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> catalogStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+        return Mono.fromCallable(() -> propagate(catalogStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .deleteProduct(DeleteProductRequest.newBuilder().setId(id).build()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(response -> {

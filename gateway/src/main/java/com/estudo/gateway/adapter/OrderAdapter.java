@@ -56,8 +56,8 @@ public class OrderAdapter extends AbstractRestAdapter {
 
     private Mono<Void> checkout(ServerWebExchange exchange) {
         long userId = userId(exchange);
-        return Mono.fromCallable(() -> cartStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+        return Mono.fromCallable(() -> propagate(cartStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getCart(GetCartRequest.newBuilder().setUserId(userId).build()).getCart())
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(cart -> {
@@ -67,8 +67,9 @@ public class OrderAdapter extends AbstractRestAdapter {
                     }
                     CreateOrderRequest.Builder create = CreateOrderRequest.newBuilder().setUserId(userId);
                     cart.getItemsList().forEach(item -> create.addItems(toOrderItem(item)));
-                    return Mono.fromCallable(() -> orderStub
-                            .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS + 2, TimeUnit.SECONDS)
+                    return Mono.fromCallable(() -> propagate(orderStub
+                            .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS + 2, TimeUnit.SECONDS),
+                            exchange)
                             .createOrder(create.build()).getOrder())
                             .subscribeOn(Schedulers.boundedElastic())
                             .flatMap(order -> {
@@ -77,8 +78,9 @@ public class OrderAdapter extends AbstractRestAdapter {
                                             "saga falhou: pedido " + order.getId() + " ficou em "
                                                     + order.getStatus() + " (carrinho preservado)"));
                                 }
-                                return Mono.fromCallable(() -> cartStub
-                                        .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                                return Mono.fromCallable(() -> propagate(cartStub
+                                        .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS),
+                                        exchange)
                                         .clearCart(com.estudo.cart.grpc.CartProto.ClearCartRequest
                                                 .newBuilder().setUserId(userId).build()))
                                         .subscribeOn(Schedulers.boundedElastic())
@@ -89,8 +91,8 @@ public class OrderAdapter extends AbstractRestAdapter {
 
     private Mono<Void> list(ServerWebExchange exchange) {
         long userId = userId(exchange);
-        return Mono.fromCallable(() -> orderStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+        return Mono.fromCallable(() -> propagate(orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .listOrders(ListOrdersRequest.newBuilder().setUserId(userId).build()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(response -> support.writeJson(exchange, HttpStatus.OK,
@@ -99,8 +101,8 @@ public class OrderAdapter extends AbstractRestAdapter {
 
     private Mono<Void> get(ServerWebExchange exchange) {
         long orderId = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> orderStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+        return Mono.fromCallable(() -> propagate(orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getOrder(GetOrderRequest.newBuilder().setOrderId(orderId).build()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(response -> support.writeJson(exchange, HttpStatus.OK, toView(response.getOrder())));

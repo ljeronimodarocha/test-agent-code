@@ -1,10 +1,13 @@
 package com.estudo.gateway.adapter;
 
+import com.estudo.gateway.security.BearerCredentials;
 import com.estudo.gateway.security.TokenService;
 import com.estudo.gateway.security.UnauthorizedException;
 import com.estudo.gateway.support.RestSupport;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.grpc.stub.AbstractStub;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -13,7 +16,8 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Base dos adapters: extracao do userId do Bearer token (rotas protegidas) e
+ * Base dos adapters: extracao do userId do Bearer token (rotas protegidas),
+ * propagacao do token nos metadados gRPC (ADR-005 / Fase 4 Task 02) e
  * leitura de campos obrigatorios do corpo JSON.
  */
 public abstract class AbstractRestAdapter implements RestGrpcAdapter {
@@ -31,12 +35,30 @@ public abstract class AbstractRestAdapter implements RestGrpcAdapter {
 
     /** userId do token nas rotas protegidas; lanca UnauthorizedException sem Bearer. */
     protected long userId(ServerWebExchange exchange) {
-        String header = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        String header = bearerHeader(exchange);
         if (header == null || !header.startsWith("Bearer ")) {
             throw new UnauthorizedException("Authorization Bearer obrigatorio");
         }
-        Claims claims = tokenService.verify(header.substring(7));
-        return tokenService.userId(claims);
+        try {
+            Claims claims = tokenService.verify(header.substring(7));
+            return tokenService.userId(claims);
+        } catch (JwtException e) {
+            throw new UnauthorizedException("token invalido ou expirado");
+        }
+    }
+
+    /** Valor cru do header Authorization (ou null em rotas publicas). */
+    protected String bearerHeader(ServerWebExchange exchange) {
+        return exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+    }
+
+    /**
+     * Propaga o Bearer token nos metadados gRPC da chamada (ADR-005): anexa
+     * CallCredentials com o metadata 'authorization' ao stub. Rotas publicas
+     * (sem token) propagam metadata vazia.
+     */
+    protected <S extends AbstractStub<S>> S propagate(S stub, ServerWebExchange exchange) {
+        return stub.withCallCredentials(new BearerCredentials(bearerHeader(exchange)));
     }
 
     /** Campo de texto obrigatorio do corpo JSON. */

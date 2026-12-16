@@ -1,10 +1,13 @@
 package com.estudo.gateway.bridge;
 
 import com.estudo.gateway.adapter.RestGrpcAdapter;
+import com.estudo.gateway.security.TokenService;
 import com.estudo.gateway.security.UnauthorizedException;
 import com.estudo.gateway.support.RestSupport;
 import io.grpc.StatusRuntimeException;
+import io.jsonwebtoken.JwtException;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -21,15 +24,22 @@ import java.util.function.Function;
  * converte a resposta de volta para REST. Erros sao mapeados centralmente
  * (401/400/404/409/503/500), espelhando o ApiExceptionHandler do monolito.
  * O filter short-circuita o chain: a resposta sai direto do handler.
+ *
+ * Fase 4 / Task 02 (ADR-005): antes de rotear, o JWT recebido eh validado
+ * (assinatura + expiracao); token ausente/invalido em rota protegida vira
+ * 401. O token validado eh propagado nos metadados gRPC pelos adapters
+ * (BearerCredentials).
  */
 @Component
 public class GrpcBridge {
 
     private final Map<String, Function<ServerWebExchange, Mono<Void>>> registry;
     private final RestSupport support;
+    private final TokenService tokenService;
 
-    public GrpcBridge(List<RestGrpcAdapter> adapters, RestSupport support) {
+    public GrpcBridge(List<RestGrpcAdapter> adapters, RestSupport support, TokenService tokenService) {
         this.support = support;
+        this.tokenService = tokenService;
         Map<String, Function<ServerWebExchange, Mono<Void>>> map = new HashMap<>();
         for (RestGrpcAdapter adapter : adapters) {
             map.putAll(adapter.handlers());
@@ -45,9 +55,33 @@ public class GrpcBridge {
         }
         // fromCallable + flatMap: captura tambem excessoes sincronas lancadas
         // pelo handler (ex.: UnauthorizedException em userId()) antes do Mono.
-        return (exchange, chain) -> Mono.fromCallable(() -> handler.apply(exchange))
+        return (exchange, chain) -> Mono.fromCallable(() -> {
+            validateBearer(exchange);
+            return handler.apply(exchange);
+        })
                 .flatMap(mono -> mono)
                 .onErrorResume(error -> support.writeJson(exchange, statusOf(error), errorBody(error)));
+    }
+
+    /**
+     * Valida o JWT antes de rotear (Task 02 / ADR-005): se o request carrega
+     * um header Authorization, ele precisa ser um Bearer valido
+     * (assinatura + expiracao). Sem header a chamada segue anonima — a
+     * exigencia por rota (cart/order) eh feita nos adapters (userId).
+     */
+    private void validateBearer(ServerWebExchange exchange) {
+        String header = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (header == null || header.isBlank()) {
+            return;
+        }
+        if (!header.startsWith("Bearer ")) {
+            throw new UnauthorizedException("Authorization deve ser Bearer");
+        }
+        try {
+            tokenService.verify(header.substring(7));
+        } catch (JwtException e) {
+            throw new UnauthorizedException("token invalido ou expirado");
+        }
     }
 
     private HttpStatus statusOf(Throwable error) {
