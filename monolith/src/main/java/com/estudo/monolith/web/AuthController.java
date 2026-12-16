@@ -1,15 +1,17 @@
 package com.estudo.monolith.web;
 
-import com.estudo.monolith.domain.User;
 import com.estudo.monolith.service.AuthService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Auth: registro e login (JWT simples). */
+/**
+ * Auth do monolito: registro/login delegados ao auth-service via gRPC (Fase 2 / Task 01).
+ */
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
@@ -28,12 +30,21 @@ public class AuthController {
 
     @PostMapping("/register")
     public Map<String, Object> register(@RequestBody RegisterRequest request) {
-        User user = authService.register(request.email(), request.password());
-        return Map.of("id", user.getId(), "email", user.getEmail());
+        return toMap(authService.register(request.email(), request.password()));
     }
 
     @PostMapping("/login")
-    public Map<String, String> login(@RequestBody LoginRequest request) {
-        return Map.of("token", authService.login(request.email(), request.password()));
+    public Map<String, Object> login(@RequestBody LoginRequest request) {
+        return toMap(authService.login(request.email(), request.password()));
+    }
+
+    private Map<String, Object> toMap(AuthService.AuthResult result) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("userId", result.userId());
+        map.put("email", result.email());
+        map.put("role", result.role());
+        map.put("accessToken", result.accessToken());
+        map.put("refreshToken", result.refreshToken());
+        return map;
     }
 }

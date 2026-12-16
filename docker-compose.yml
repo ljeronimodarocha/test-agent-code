@@ -40,6 +40,26 @@ services:
       retries: 5
       start_period: 10s
 
+  # ADR-004: 1 Postgres POR SERVICO. auth-service (Fase 2 / Task 01).
+  postgres-auth:
+    image: postgres:16
+    container_name: estudo-postgres-auth
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: estudo
+      POSTGRES_PASSWORD: estudo
+      POSTGRES_DB: auth_db
+    volumes:
+      - postgres-auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudo -d auth_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
 volumes:
   rabbitmq-data:
   postgres-data:
+  postgres-auth-data:

@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+// Contrato do auth-service (ROADMAP 3.1 + ADR-002/005).
+package auth;
+
+option java_package = "com.estudo.auth.grpc";
+option java_outer_classname = "AuthProto";
+
+service AuthService {
+  rpc Register (RegisterRequest) returns (RegisterResponse);
+  rpc Login (LoginRequest) returns (LoginResponse);
+  rpc Refresh (RefreshRequest) returns (RefreshResponse);
+  rpc GetMe (GetMeRequest) returns (GetMeResponse);
+}
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string role = 3; // opcional; default USER
+}
+
+message RegisterResponse {
+  int64 user_id = 1;
+  string email = 2;
+  string role = 3;
+  string access_token = 4;
+  string refresh_token = 5;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  int64 user_id = 1;
+  string email = 2;
+  string role = 3;
+  string access_token = 4;
+  string refresh_token = 5;
+}
+
+message RefreshRequest {
+  string refresh_token = 1;
+}
+
+message RefreshResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+}
+
+message GetMeRequest {
+  string access_token = 1;
+}
+
+message GetMeResponse {
+  int64 user_id = 1;
+  string email = 2;
+  string role = 3;
+}

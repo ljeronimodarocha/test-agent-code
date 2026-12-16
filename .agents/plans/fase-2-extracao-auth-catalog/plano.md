@@ -18,7 +18,7 @@ Extrair **dois** serviços do monólito — `auth-service` e `catalog-service` �
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Extrair auth-service](tasks/01-extrair-auth-service.md) | Fase 1 | pendente |
+| 01 | [Extrair auth-service](tasks/01-extrair-auth-service.md) | Fase 1 | **concluída** |
 | 02 | [Extrair catalog-service](tasks/02-extrair-catalog-service.md) | 01 | pendente |
 
 ## Critérios de sucesso da fase

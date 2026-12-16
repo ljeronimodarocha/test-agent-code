@@ -1,7 +1,7 @@
 # Task 02 — Extrair catalog-service
 
 **Plano:** `.agents/plans/fase-2-extracao-auth-catalog/plano.md`
-**Status:** pendente
+**Status:** em-andamento
 **Dependências:** 01
 
 ## Objetivo

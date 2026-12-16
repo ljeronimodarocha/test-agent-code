@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.auth.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Usuario (auth). Tabela: users. */
+/** Usuario do auth-service (banco proprio). Tabela: users. */
 @Entity
 @Table(name = "users")
 public class User {
@@ -22,12 +22,16 @@ public class User {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    @Column(nullable = false)
+    private String role = "USER";
+
     public User() {
     }
 
-    public User(String email, String passwordHash) {
+    public User(String email, String passwordHash, String role) {
         this.email = email;
         this.passwordHash = passwordHash;
+        this.role = role;
     }
 
     public Long getId() {
@@ -42,11 +46,19 @@ public class User {
         return passwordHash;
     }
 
+    public String getRole() {
+        return role;
+    }
+
     public void setEmail(String email) {
         this.email = email;
     }
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 }

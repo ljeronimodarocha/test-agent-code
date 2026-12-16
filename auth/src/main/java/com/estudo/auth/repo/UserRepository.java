@@ -1,6 +1,6 @@
-package com.estudo.monolith.repo;
+package com.estudo.auth.repo;
 
-import com.estudo.monolith.domain.User;
+import com.estudo.auth.domain.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

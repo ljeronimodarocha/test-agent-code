@@ -1,49 +1,65 @@
 package com.estudo.monolith.service;
 
-import com.estudo.monolith.domain.User;
-import com.estudo.monolith.repo.UserRepository;
-import com.estudo.monolith.security.TokenService;
+import com.estudo.auth.grpc.AuthProto.LoginRequest;
+import com.estudo.auth.grpc.AuthProto.RegisterRequest;
+import com.estudo.auth.grpc.AuthServiceGrpc;
+import io.grpc.StatusRuntimeException;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
+import java.util.concurrent.TimeUnit;
 
-/** Auth do monolito: registro e login com JWT simples. Persistencia: users. */
+/**
+ * Auth do monolito apos a extracao (Fase 2 / Task 01): registro/login delegados
+ * ao auth-service via gRPC (chamada sincrona com deadline). O monolito nao acessa
+ * mais o banco de auth (tabela users removida do schema).
+ */
 @Service
 public class AuthService {
 
-    private final UserRepository userRepository;
-    private final TokenService tokenService;
+    private static final long DEADLINE_SECONDS = 2;
 
-    public AuthService(UserRepository userRepository, TokenService tokenService) {
-        this.userRepository = userRepository;
-        this.tokenService = tokenService;
+    private final AuthServiceGrpc.AuthServiceBlockingStub authStub;
+
+    public AuthService(AuthServiceGrpc.AuthServiceBlockingStub authStub) {
+        this.authStub = authStub;
     }
 
-    public User register(String email, String password) {
-        userRepository.findByEmail(email).ifPresent(u -> {
-            throw new IllegalArgumentException("email ja cadastrado: " + email);
-        });
-        return userRepository.save(new User(email, hash(password)));
+    public record AuthResult(long userId, String email, String role,
+                             String accessToken, String refreshToken) {
     }
 
-    public String login(String email, String password) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalArgumentException("usuario ou senha invalidos"));
-        if (!user.getPasswordHash().equals(hash(password))) {
-            throw new IllegalArgumentException("usuario ou senha invalidos");
-        }
-        return tokenService.issue(user.getId(), user.getEmail());
-    }
-
-    private String hash(String password) {
+    public AuthResult register(String email, String password) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(password.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+            var response = authStub.withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                    .register(RegisterRequest.newBuilder()
+                            .setEmail(email)
+                            .setPassword(password)
+                            .build());
+            return toResult(response.getUserId(), response.getEmail(), response.getRole(),
+                    response.getAccessToken(), response.getRefreshToken());
+        } catch (StatusRuntimeException e) {
+            throw new IllegalArgumentException(
+                    "auth-service register falhou: " + e.getStatus().getDescription());
         }
+    }
+
+    public AuthResult login(String email, String password) {
+        try {
+            var response = authStub.withDeadlineAfter(DEADLINE_SECONDS, TimeUnit.SECONDS)
+                    .login(LoginRequest.newBuilder()
+                            .setEmail(email)
+                            .setPassword(password)
+                            .build());
+            return toResult(response.getUserId(), response.getEmail(), response.getRole(),
+                    response.getAccessToken(), response.getRefreshToken());
+        } catch (StatusRuntimeException e) {
+            throw new IllegalArgumentException(
+                    "auth-service login falhou: " + e.getStatus().getDescription());
+        }
+    }
+
+    private AuthResult toResult(long userId, String email, String role,
+                                String accessToken, String refreshToken) {
+        return new AuthResult(userId, email, role, accessToken, refreshToken);
     }
 }
