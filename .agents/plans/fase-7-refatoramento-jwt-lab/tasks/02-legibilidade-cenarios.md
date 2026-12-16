@@ -1,7 +1,7 @@
 # Task 02 — Legibilidade: cenários nomeados e assertions
 
 **Plano:** `.agents/plans/fase-7-refatoramento-jwt-lab/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** 01
 
 ## Objetivo
@@ -23,12 +23,21 @@ Dividir o `main()` monolítico em cenários nomeados e reutilizáveis, trocar os
 
 ## Critérios de aceitação
 
-- [ ] Nenhum cenário inline no `main()`; cada cenário é um método nomeado em `LabScenarios` que retorna resultado (sem println acoplado à verificação).
-- [ ] Rejeições verificadas por assertions/helpers; falha de qualquer cenário resulta em exit code ≠ 0.
-- [ ] Sem valores mágicos: `Bearer`, índice do tamper e dados de exemplo são constantes.
-- [ ] Demo roda com o mesmo resultado (RESUMO OK).
+- [x] Nenhum cenário inline no `main()`; cada cenário é um método nomeado em `LabScenarios` que retorna resultado (sem println acoplado à verificação).
+- [x] Rejeições verificadas por assertions/helpers; falha de qualquer cenário resulta em exit code ≠ 0.
+- [x] Sem valores mágicos: `Bearer`, índice do tamper e dados de exemplo são constantes.
+- [x] Demo roda com o mesmo resultado (RESUMO OK).
 
 ## Notas
 
 - O valor didático do lab é imprimir os cenários (claims, tokens truncados): os prints ficam no runner, a lógica de verificação fica nos cenários — isso permite a Task 04 reutilizar os mesmos métodos em testes JUnit.
 - `record ScenarioResult` (Java 21) mantém o retorno pequeno e legível.
+
+### Evidências
+
+- `jwt-lab/src/main/java/com/estudo/jwtrlab/scenarios/LabScenarios.java` (novo): `record ScenarioResult(String nome, boolean passou, String detalhe)` + 5 métodos nomeados — `loginBcrypt()`, `emissaoAccessRefresh()`, `propagacaoMetadata()`, `tokenExpirado()`, `assinaturaAdulterada()` — cada um retorna `ScenarioResult` (sem println acoplado à verificação).
+- Helper `expectRejected(String nome, Supplier<Claims>)` centraliza a verificação de rejeição (captura `JwtException`, `passou=true` se rejeitado) — sem `"FALHA: ..."` espalhado.
+- Valores mágicos → constantes: `EXAMPLE_USER="user-estudo"`, `EXAMPLE_PASSWORD="segredo-lab"`, `BEARER_PREFIX="Bearer "`, `TAMPER_INDEX=5`, `EXPIRED_TTL_SECONDS=1`, `EXPIRATION_WAIT_MS=2000`, `TRUNCATE_LENGTH=40`.
+- `JwtLabMain.java` reescrito como runner fino: executa os 5 cenários, imprime resultados + RESUMO, `System.exit(1)` se algum cenário falhar (`todosOk = allMatch(passou)`).
+- `mvn -q -pl jwt-lab compile` exit=0; demo: mesmos 5 cenários (login confere, emissão access/refresh com claims sub/roles/type, propagação metadata validada fora do emissor, expiração rejeitada `ExpiredJwtException`, assinatura adulterada rejeitada `SignatureException`) + RESUMO OK, **exit code 0**.
+- Observação: o mecanismo do expirado (TTL=1 + sleep 2s) é preservado aqui (fidelidade de comportamento); a Task 03 o torna determinístico (TTL ≤ 0, sem sleep).
