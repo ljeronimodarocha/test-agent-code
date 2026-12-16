@@ -1,0 +1,45 @@
+# Infra base do estudo (Fase 0 / Task 02).
+# RabbitMQ (com painel de administracao) + Postgres de referencia.
+# A partir da Fase 2 este compose sera expandido para 1 Postgres POR SERVICO (ADR-004).
+# Ports/names previsiveis: rabbitmq 5672/15672, postgres 5432.
+
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: estudo-rabbitmq
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # painel de administracao
+    environment:
+      RABBITMQ_DEFAULT_USER: estudo
+      RABBITMQ_DEFAULT_PASS: estudo
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_running"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: postgres:16
+    container_name: estudo-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: estudo
+      POSTGRES_PASSWORD: estudo
+      POSTGRES_DB: estudo
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U estudo -d estudo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  rabbitmq-data:
+  postgres-data:
