@@ -74,7 +74,7 @@ O cluster tem dados residuais de execuções anteriores (users/orders/notificati
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [Scaffold do projeto E2E](tasks/01-scaffold-e2e.md) | — | **concluída** |
-| 02 | [Harness de stack (kind)](tasks/02-harness-stack.md) | 01 | pendente |
+| 02 | [Harness de stack (kind)](tasks/02-harness-stack.md) | 01 | **concluída** |
 | 03 | [Limpeza de dados dos testes](tasks/03-cleanup-dados.md) | 02 | pendente |
 | 04 | [E2E fluxo feliz](tasks/04-e2e-fluxo-feliz.md) | 02, 03 | pendente |
 | 05 | [E2E falha da saga + idempotência/retry](tasks/05-e2e-falha-e-idempotencia.md) | 02, 03 | pendente |

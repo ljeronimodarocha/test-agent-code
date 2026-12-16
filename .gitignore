@@ -22,3 +22,7 @@ e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
 e2e/.playwright/
+
+# Harness da stack (Fase 8 / Task 02)
+e2e/harness/.port-forward.pid
+e2e/harness/.port-forward.log

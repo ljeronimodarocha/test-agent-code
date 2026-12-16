@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 /**
  * Asserts via banco (Fase 8 / Task 01): psql through
@@ -10,13 +12,42 @@ import { execFileSync } from 'node:child_process';
  *
  * Overrides de ambiente: KUBECTL_BIN (binário kubectl), E2E_K8S_NAMESPACE
  * (default `estudo`). Credenciais do banco: estudo/estudo (secret estudo-secrets).
+ *
+ * Resolução do kubectl: KUBECTL_BIN -> PATH -> `.tools/bin/kubectl` (as
+ * ferramentas locais do repo ficam em .tools/, fora do PATH padrão da host).
  */
 
 export type Service = 'auth' | 'catalog' | 'cart' | 'order' | 'payment' | 'notification';
 
-const KUBECTL = process.env.KUBECTL_BIN ?? 'kubectl';
 const NAMESPACE = process.env.E2E_K8S_NAMESPACE ?? 'estudo';
 const DB_USER = 'estudo';
+
+function onPath(bin: string): boolean {
+  return (process.env.PATH ?? '')
+    .split(':')
+    .some((dir) => dir.length > 0 && existsSync(join(dir, bin)));
+}
+
+/** Escolhe o binário kubectl: override explícito, PATH ou .tools/bin do repo. */
+function resolveKubectl(): string {
+  if (process.env.KUBECTL_BIN) {
+    return process.env.KUBECTL_BIN;
+  }
+  if (onPath('kubectl')) {
+    return 'kubectl';
+  }
+  for (const candidate of [
+    resolve(process.cwd(), '../.tools/bin/kubectl'), // rodando em e2e/
+    resolve(process.cwd(), '.tools/bin/kubectl'),    // rodando na raiz do repo
+  ]) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return 'kubectl';
+}
+
+const KUBECTL = resolveKubectl();
 
 /** Executa SQL no banco do serviço e devolve o stdout (tupe, sem cabeçalho). */
 export function psql(service: Service, sql: string): string {
