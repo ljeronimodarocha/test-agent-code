@@ -1,7 +1,7 @@
 # Task 03 — Registro da dor
 
 **Plano:** `.agents/plans/fase-1-monolito/plano.md`
-**Status:** pendente
+**Status:** em-andamento
 **Dependências:** 01, 02
 
 ## Objetivo

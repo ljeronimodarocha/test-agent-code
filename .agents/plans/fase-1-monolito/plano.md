@@ -19,7 +19,7 @@ Construir um app Spring Boot **com tudo** (auth, catalog, cart, order, payment, 
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [App monolítico](tasks/01-app-monolito.md) | Fase 0 | **concluída** |
-| 02 | [Schema com Flyway](tasks/02-schema-flyway.md) | 01 | pendente |
+| 02 | [Schema com Flyway](tasks/02-schema-flyway.md) | 01 | **concluída** |
 | 03 | [Registro da dor](tasks/03-registro-da-dor.md) | 01, 02 | pendente |
 
 ## Critérios de sucesso da fase

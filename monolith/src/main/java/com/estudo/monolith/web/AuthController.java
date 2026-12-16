@@ -29,7 +29,7 @@ public class AuthController {
     @PostMapping("/register")
     public Map<String, Object> register(@RequestBody RegisterRequest request) {
         User user = authService.register(request.email(), request.password());
-        return Map.of("id", user.id(), "email", user.email());
+        return Map.of("id", user.getId(), "email", user.getEmail());
     }
 
     @PostMapping("/login")

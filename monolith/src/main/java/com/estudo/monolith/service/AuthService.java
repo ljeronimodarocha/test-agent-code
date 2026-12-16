@@ -1,7 +1,7 @@
 package com.estudo.monolith.service;
 
 import com.estudo.monolith.domain.User;
-import com.estudo.monolith.repo.UserRepo;
+import com.estudo.monolith.repo.UserRepository;
 import com.estudo.monolith.security.TokenService;
 import org.springframework.stereotype.Service;
 
@@ -10,32 +10,32 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Auth do monolito: registro e login com JWT simples. */
+/** Auth do monolito: registro e login com JWT simples. Persistencia: users. */
 @Service
 public class AuthService {
 
-    private final UserRepo userRepo;
+    private final UserRepository userRepository;
     private final TokenService tokenService;
 
-    public AuthService(UserRepo userRepo, TokenService tokenService) {
-        this.userRepo = userRepo;
+    public AuthService(UserRepository userRepository, TokenService tokenService) {
+        this.userRepository = userRepository;
         this.tokenService = tokenService;
     }
 
     public User register(String email, String password) {
-        userRepo.findByEmail(email).ifPresent(u -> {
+        userRepository.findByEmail(email).ifPresent(u -> {
             throw new IllegalArgumentException("email ja cadastrado: " + email);
         });
-        return userRepo.save(email, hash(password));
+        return userRepository.save(new User(email, hash(password)));
     }
 
     public String login(String email, String password) {
-        User user = userRepo.findByEmail(email)
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("usuario ou senha invalidos"));
-        if (!user.passwordHash().equals(hash(password))) {
+        if (!user.getPasswordHash().equals(hash(password))) {
             throw new IllegalArgumentException("usuario ou senha invalidos");
         }
-        return tokenService.issue(user.id(), user.email());
+        return tokenService.issue(user.getId(), user.getEmail());
     }
 
     private String hash(String password) {
