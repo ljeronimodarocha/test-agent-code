@@ -1,0 +1,56 @@
+# notification-service (Fase 6 / Kubernetes). Deploy isolado: este arquivo so afeta o notification.
+# Overrides: postgres-notification + RabbitMQ do cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification
+  namespace: estudo
+  labels: {app: notification}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: notification}
+  template:
+    metadata:
+      labels: {app: notification}
+    spec:
+      containers:
+        - name: notification
+          image: estudo/notification:local
+          ports:
+            - name: grpc
+              containerPort: 9095
+            - name: mgmt
+              containerPort: 8095
+          env:
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres-notification:5432/notification_db"}
+            - {name: SPRING_DATASOURCE_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
+            - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
+            - {name: JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
+            - {name: SPRING_RABBITMQ_HOST, value: "rabbitmq"}
+            - {name: SPRING_RABBITMQ_PORT, value: "5672"}
+            - {name: SPRING_RABBITMQ_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-user}}}
+            - {name: SPRING_RABBITMQ_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-pass}}}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 45
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification
+  namespace: estudo
+spec:
+  selector: {app: notification}
+  ports:
+    - name: grpc
+      port: 9095
+      targetPort: grpc
+    - name: mgmt
+      port: 8095
+      targetPort: mgmt

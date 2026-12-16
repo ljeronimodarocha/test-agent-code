@@ -1,0 +1,52 @@
+# cart-service (Fase 6 / Kubernetes). Deploy isolado: este arquivo so afeta o cart.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+  namespace: estudo
+  labels: {app: cart}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: cart}
+  template:
+    metadata:
+      labels: {app: cart}
+    spec:
+      containers:
+        - name: cart
+          image: estudo/cart:local
+          ports:
+            - name: grpc
+              containerPort: 9092
+            - name: mgmt
+              containerPort: 8092
+          env:
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres-cart:5432/cart_db"}
+            - {name: SPRING_DATASOURCE_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
+            - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
+            - {name: JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
+            - {name: GRPC_SERVICE_CATALOG_HOST, value: "catalog"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 45
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+  namespace: estudo
+spec:
+  selector: {app: cart}
+  ports:
+    - name: grpc
+      port: 9092
+      targetPort: grpc
+    - name: mgmt
+      port: 8092
+      targetPort: mgmt

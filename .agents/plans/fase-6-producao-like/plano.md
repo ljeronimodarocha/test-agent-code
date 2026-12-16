@@ -18,13 +18,13 @@ Levar o estudo a um cenário próximo de produção: Kubernetes, CI/CD por servi
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Kubernetes](tasks/01-kubernetes.md) | Fase 5 | pendente |
+| 01 | [Kubernetes](tasks/01-kubernetes.md) | Fase 5 | concluída |
 | 02 | [CI/CD por serviço](tasks/02-cicd-por-servico.md) | 01 | pendente |
 | 03 | [Observabilidade](tasks/03-observabilidade.md) | 01 | pendente |
 
 ## Critérios de sucesso da fase
 
-- [ ] Serviços rodam em Kubernetes com deploy isolado por serviço.
+- [x] Serviços rodam em Kubernetes com deploy isolado por serviço.
 - [ ] CI/CD permite build/test/deploy de um serviço sem afetar os outros.
 - [ ] Métricas e tracing visíveis em Grafana; traces cruzam os serviços.
 

@@ -1,0 +1,59 @@
+# order-service (Fase 6 / Kubernetes). Deploy isolado: este arquivo so afeta o order.
+# Overrides: postgres-order + RabbitMQ do cluster + hosts gRPC dos servicos chamados
+# (catalog, payment) apontando para os Services do cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order
+  namespace: estudo
+  labels: {app: order}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: order}
+  template:
+    metadata:
+      labels: {app: order}
+    spec:
+      containers:
+        - name: order
+          image: estudo/order:local
+          ports:
+            - name: grpc
+              containerPort: 9093
+            - name: mgmt
+              containerPort: 8093
+          env:
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres-order:5432/order_db"}
+            - {name: SPRING_DATASOURCE_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
+            - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
+            - {name: JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
+            - {name: SPRING_RABBITMQ_HOST, value: "rabbitmq"}
+            - {name: SPRING_RABBITMQ_PORT, value: "5672"}
+            - {name: SPRING_RABBITMQ_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-user}}}
+            - {name: SPRING_RABBITMQ_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: rabbitmq-pass}}}
+            - {name: GRPC_SERVICE_CATALOG_HOST, value: "catalog"}
+            - {name: GRPC_SERVICE_PAYMENT_HOST, value: "payment"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 45
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order
+  namespace: estudo
+spec:
+  selector: {app: order}
+  ports:
+    - name: grpc
+      port: 9093
+      targetPort: grpc
+    - name: mgmt
+      port: 8093
+      targetPort: mgmt

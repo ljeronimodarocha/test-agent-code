@@ -37,4 +37,16 @@
     <module>rabbitmq-lab</module>
     <module>monolith</module>
   </modules>
+
+  <build>
+    <plugins>
+      <!-- Boot jar (Fase 6 / Kubernetes): os servicos sao empacotados como jar
+           executavel (java -jar) para as imagens Docker dos manifestos K8s.
+           Herdados por todos os filhos (mono-repo, ADR-008). -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
 </project>

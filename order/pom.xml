@@ -148,6 +148,12 @@
           </execution>
         </executions>
       </plugin>
+      <!-- Boot jar (Fase 6 / Kubernetes): empacota o servico como jar executavel
+           (java -jar) para as imagens Docker dos manifestos K8s. -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
     </plugins>
   </build>
 </project>

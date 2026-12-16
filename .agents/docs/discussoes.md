@@ -124,6 +124,19 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-010 — Kubernetes no escopo do estudo (Fase 6, task 01): vale a pena?
+
+**Contexto:** A Fase 6 é marcada como opcional no plano. A task 01 pede colocar os serviços em Kubernetes com deploy/escala isolados. A dúvida é o custo/benefício de manter manifests + runtime local (kind) no repositório de estudo, dado que o foco pedagógico são microsserviços (extração, gRPC, saga, eventos), não orquestração.
+
+**Opções:**
+- (a) Manter Kubernetes com manifests em `k8s/` (Deployments/Services por serviço, infra no cluster) — reforça "deployável por serviço" na prática e exercita probes/escala, mas adiciona dependência de Docker/kind ao setup local.
+- (b) Pular Kubernetes e usar só docker-compose já existente — mais simples, mas perde o exercício de orquestração (probes, escala isolada, secrets).
+- (c) H elm/chart — mais "produção-like", porém mais complexidade que o estudo pede.
+
+**Status:** Escolhida **(a)** — manifests em `k8s/` + runtime **kind** (cluster `estudo`), sem Helm. Motivo: a task está no plano (não é extra), valida deploy/escala isolados que os planos das Fases 2–6 pressupõem, e o custo é baixo (imagens via boot jar + Dockerfile por módulo; hosts gRPC já parametrizados). Dados em `emptyDir` (efêmeros) — bastam para o estudo. Reabrir só com novo ADR.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

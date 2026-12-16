@@ -1,0 +1,53 @@
+# catalog-service (Fase 6 / Kubernetes). Deploy isolado: este arquivo so afeta o catalog.
+# Overrides: postgres-catalog + Redis do cluster + secret JWT.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: estudo
+  labels: {app: catalog}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: catalog}
+  template:
+    metadata:
+      labels: {app: catalog}
+    spec:
+      containers:
+        - name: catalog
+          image: estudo/catalog:local
+          ports:
+            - name: grpc
+              containerPort: 9091
+            - name: mgmt
+              containerPort: 8091
+          env:
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres-catalog:5432/catalog_db"}
+            - {name: SPRING_DATASOURCE_USERNAME, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-user}}}
+            - {name: SPRING_DATASOURCE_PASSWORD, valueFrom: {secretKeyRef: {name: estudo-secrets, key: db-pass}}}
+            - {name: JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
+            - {name: SPRING_DATA_REDIS_HOST, value: "redis"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health, port: mgmt}
+            initialDelaySeconds: 45
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  namespace: estudo
+spec:
+  selector: {app: catalog}
+  ports:
+    - name: grpc
+      port: 9091
+      targetPort: grpc
+    - name: mgmt
+      port: 8091
+      targetPort: mgmt

@@ -1,0 +1,51 @@
+# gateway (Fase 6 / Kubernetes). Unica borda REST. Deploy isolado: so afeta o gateway.
+# Overrides: secret JWT + hosts gRPC dos servicos (auth/catalog/cart/order/notification)
+# apontando para os Services do cluster. O payment (9094) e chamado pelo order, nao pelo gateway.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: estudo
+  labels: {app: gateway}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gateway}
+  template:
+    metadata:
+      labels: {app: gateway}
+    spec:
+      containers:
+        - name: gateway
+          image: estudo/gateway:local
+          ports:
+            - name: http
+              containerPort: 8088
+          env:
+            - {name: GATEWAY_JWT_SECRET, valueFrom: {secretKeyRef: {name: estudo-secrets, key: jwt-secret}}}
+            - {name: GRPC_SERVICE_AUTH_HOST, value: "auth"}
+            - {name: GRPC_SERVICE_CATALOG_HOST, value: "catalog"}
+            - {name: GRPC_SERVICE_CART_HOST, value: "cart"}
+            - {name: GRPC_SERVICE_ORDER_HOST, value: "order"}
+            - {name: GRPC_SERVICE_NOTIFICATION_HOST, value: "notification"}
+          readinessProbe:
+            httpGet: {path: /actuator/health, port: http}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /actuator/health, port: http}
+            initialDelaySeconds: 45
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: estudo
+spec:
+  type: ClusterIP
+  selector: {app: gateway}
+  ports:
+    - name: http
+      port: 8088
+      targetPort: http

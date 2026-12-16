@@ -1,0 +1,5 @@
+# Namespace do estudo (Fase 6 / Kubernetes). Isola todos os recursos do e-commerce.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: estudo

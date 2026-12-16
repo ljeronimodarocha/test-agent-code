@@ -7,6 +7,7 @@ import com.estudo.notification.grpc.NotificationServiceGrpc;
 import com.estudo.order.grpc.OrderServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,15 +16,34 @@ import org.springframework.context.annotation.Configuration;
  * (9092), order (9093) e notification (9095). O payment (9094) e chamado
  * internamente pelo order-service (saga, ADR-006). O deadline eh aplicado
  * POR CHAMADA nos adapters (mesma descoberta das fases anteriores).
+ *
+ * Hosts configuraveis (Fase 6 / Kubernetes): default "localhost" (rodada
+ * local); em Kubernetes cada host aponta para o Service do cluster
+ * (ex.: GRPC_SERVICE_CATALOG_HOST=catalog). As portas sao fixas (9090-9095).
  */
 @Configuration
 public class GrpcClientConfig {
 
     public static final long DEADLINE_SECONDS = 2;
 
+    @Value("${grpc.service.auth.host:localhost}")
+    private String authHost;
+
+    @Value("${grpc.service.catalog.host:localhost}")
+    private String catalogHost;
+
+    @Value("${grpc.service.cart.host:localhost}")
+    private String cartHost;
+
+    @Value("${grpc.service.order.host:localhost}")
+    private String orderHost;
+
+    @Value("${grpc.service.notification.host:localhost}")
+    private String notificationHost;
+
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel authChannel() {
-        return ManagedChannelBuilder.forAddress("localhost", 9090).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(authHost, 9090).usePlaintext().build();
     }
 
     @Bean
@@ -33,7 +53,7 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel catalogChannel() {
-        return ManagedChannelBuilder.forAddress("localhost", 9091).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(catalogHost, 9091).usePlaintext().build();
     }
 
     @Bean
@@ -43,7 +63,7 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel cartChannel() {
-        return ManagedChannelBuilder.forAddress("localhost", 9092).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(cartHost, 9092).usePlaintext().build();
     }
 
     @Bean
@@ -53,7 +73,7 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel orderChannel() {
-        return ManagedChannelBuilder.forAddress("localhost", 9093).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(orderHost, 9093).usePlaintext().build();
     }
 
     @Bean
@@ -63,7 +83,7 @@ public class GrpcClientConfig {
 
     @Bean(destroyMethod = "shutdown")
     public ManagedChannel notificationChannel() {
-        return ManagedChannelBuilder.forAddress("localhost", 9095).usePlaintext().build();
+        return ManagedChannelBuilder.forAddress(notificationHost, 9095).usePlaintext().build();
     }
 
     @Bean
