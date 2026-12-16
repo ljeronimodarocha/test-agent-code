@@ -9,6 +9,7 @@ import com.estudo.order.domain.OrderEvent;
 import com.estudo.order.domain.OrderItem;
 import com.estudo.order.events.OrderEventPublisher;
 import com.estudo.order.grpc.CatalogClientConfig;
+import com.estudo.order.grpc.GrpcRetry;
 import com.estudo.order.grpc.PaymentClientConfig;
 import com.estudo.order.repo.OrderEventRepository;
 import com.estudo.order.repo.OrderItemRepository;
@@ -111,6 +112,11 @@ public class OrderService {
      * Saga (ADR-006): ReserveStock por item + Charge. Sucesso -> CONFIRMED;
      * qualquer falha -> compensacao em ordem inversa (ReleaseStock + Refund
      * quando ja cobrado) -> CANCELLED. Sem transacao distribuida.
+     *
+     * Fase 5 / Task 02 (ADR-002): todas as chamadas tem deadline por chamada
+     * e retry com backoff exponencial em UNAVAILABLE (GrpcRetry). Charge e
+     * idempotente pela idempotency key (ADR-007), logo o retry é seguro.
+     * DEADLINE_EXCEEDED nao eh retentado (compensacao cuida do resto).
      */
     private OrderView runSaga(Order order) {
         List<ItemView> items = order.getItems().stream()
@@ -120,12 +126,13 @@ public class OrderService {
         boolean charged = false;
         try {
             for (ItemView item : items) {
-                boolean ok = catalogStub
-                        .withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
-                        .withCallCredentials(propagatedAuthorization())
-                        .reserveStock(ReserveStockRequest.newBuilder()
-                                .setProductId(item.productId()).setQuantity(item.quantity()).build())
-                        .getReserved();
+                boolean ok = GrpcRetry.call("reserveStock(produto=" + item.productId() + ")",
+                        () -> catalogStub
+                                .withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                                .withCallCredentials(propagatedAuthorization())
+                                .reserveStock(ReserveStockRequest.newBuilder()
+                                        .setProductId(item.productId()).setQuantity(item.quantity()).build())
+                                .getReserved());
                 if (!ok) {
                     throw new IllegalStateException("estoque insuficiente para o produto " + item.productId());
                 }
@@ -133,14 +140,15 @@ public class OrderService {
             }
 
             BigDecimal total = total(order);
-            var charge = paymentStub
-                    .withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
-                    .withCallCredentials(propagatedAuthorization())
-                    .charge(ChargeRequest.newBuilder()
-                            .setOrderId(order.getId())
-                            .setAmount(total.doubleValue())
-                            .setIdempotencyKey("order-" + order.getId())
-                            .build());
+            var charge = GrpcRetry.call("charge(pedido=" + order.getId() + ", key=order-" + order.getId() + ")",
+                    () -> paymentStub
+                            .withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                            .withCallCredentials(propagatedAuthorization())
+                            .charge(ChargeRequest.newBuilder()
+                                    .setOrderId(order.getId())
+                                    .setAmount(total.doubleValue())
+                                    .setIdempotencyKey("order-" + order.getId())
+                                    .build()));
             String status = charge.getPayment().getStatus();
             charged = "APPROVED".equals(status);
             if (!charged) {
@@ -160,20 +168,22 @@ public class OrderService {
     private void compensate(Order order, List<ItemView> reserved, boolean charged) {
         for (ItemView item : reserved) {
             try {
-                catalogStub.withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
-                        .withCallCredentials(propagatedAuthorization())
-                        .releaseStock(ReleaseStockRequest.newBuilder()
-                                .setProductId(item.productId()).setQuantity(item.quantity()).build());
+                GrpcRetry.call("releaseStock(produto=" + item.productId() + ")",
+                        () -> catalogStub.withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                                .withCallCredentials(propagatedAuthorization())
+                                .releaseStock(ReleaseStockRequest.newBuilder()
+                                        .setProductId(item.productId()).setQuantity(item.quantity()).build()));
             } catch (Exception e) {
                 System.out.println("[saga] release falhou para produto " + item.productId() + ": " + e.getMessage());
             }
         }
         if (charged) {
             try {
-                paymentStub.withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
-                        .withCallCredentials(propagatedAuthorization())
-                        .refund(com.estudo.payment.grpc.PaymentProto.RefundRequest.newBuilder()
-                                .setOrderId(order.getId()).build());
+                GrpcRetry.call("refund(pedido=" + order.getId() + ")",
+                        () -> paymentStub.withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                                .withCallCredentials(propagatedAuthorization())
+                                .refund(com.estudo.payment.grpc.PaymentProto.RefundRequest.newBuilder()
+                                        .setOrderId(order.getId()).build()));
             } catch (Exception e) {
                 System.out.println("[saga] refund falhou para pedido " + order.getId() + ": " + e.getMessage());
             }

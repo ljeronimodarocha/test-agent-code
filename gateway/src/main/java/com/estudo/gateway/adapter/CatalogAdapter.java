@@ -52,7 +52,7 @@ public class CatalogAdapter extends AbstractRestAdapter {
     }
 
     private Mono<Void> list(ServerWebExchange exchange) {
-        return Mono.fromCallable(() -> propagate(catalogStub
+        return grpcCall(() -> propagate(catalogStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .listProducts(ListProductsRequest.newBuilder().setPage(0).setPageSize(100).build()))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -62,7 +62,7 @@ public class CatalogAdapter extends AbstractRestAdapter {
 
     private Mono<Void> get(ServerWebExchange exchange) {
         long id = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> propagate(catalogStub
+        return grpcCall(() -> propagate(catalogStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getProduct(GetProductRequest.newBuilder().setId(id).build()))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -76,7 +76,7 @@ public class CatalogAdapter extends AbstractRestAdapter {
                     .setDescription(descriptionOf(body))
                     .setPrice(requiredNumber(body, "price"))
                     .setStock((int) requiredNumber(body, "stock"));
-            return Mono.fromCallable(() -> propagate(catalogStub
+            return grpcCall(() -> propagate(catalogStub
                     .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .createProduct(request.build()))
                     .subscribeOn(Schedulers.boundedElastic())
@@ -93,7 +93,7 @@ public class CatalogAdapter extends AbstractRestAdapter {
                     .setDescription(descriptionOf(body))
                     .setPrice(requiredNumber(body, "price"))
                     .setStock((int) requiredNumber(body, "stock"));
-            return Mono.fromCallable(() -> propagate(catalogStub
+            return grpcCall(() -> propagate(catalogStub
                     .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .updateProduct(request.build()))
                     .subscribeOn(Schedulers.boundedElastic())
@@ -103,7 +103,7 @@ public class CatalogAdapter extends AbstractRestAdapter {
 
     private Mono<Void> delete(ServerWebExchange exchange) {
         long id = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> propagate(catalogStub
+        return grpcCall(() -> propagate(catalogStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .deleteProduct(DeleteProductRequest.newBuilder().setId(id).build()))
                 .subscribeOn(Schedulers.boundedElastic())

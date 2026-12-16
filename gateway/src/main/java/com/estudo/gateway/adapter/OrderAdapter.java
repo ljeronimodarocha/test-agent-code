@@ -56,7 +56,7 @@ public class OrderAdapter extends AbstractRestAdapter {
 
     private Mono<Void> checkout(ServerWebExchange exchange) {
         long userId = userId(exchange);
-        return Mono.fromCallable(() -> propagate(cartStub
+        return grpcCall(() -> propagate(cartStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getCart(GetCartRequest.newBuilder().setUserId(userId).build()).getCart())
                 .subscribeOn(Schedulers.boundedElastic())
@@ -67,7 +67,7 @@ public class OrderAdapter extends AbstractRestAdapter {
                     }
                     CreateOrderRequest.Builder create = CreateOrderRequest.newBuilder().setUserId(userId);
                     cart.getItemsList().forEach(item -> create.addItems(toOrderItem(item)));
-                    return Mono.fromCallable(() -> propagate(orderStub
+                    return grpcCall(() -> propagate(orderStub
                             .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS + 2, TimeUnit.SECONDS),
                             exchange)
                             .createOrder(create.build()).getOrder())
@@ -78,7 +78,7 @@ public class OrderAdapter extends AbstractRestAdapter {
                                             "saga falhou: pedido " + order.getId() + " ficou em "
                                                     + order.getStatus() + " (carrinho preservado)"));
                                 }
-                                return Mono.fromCallable(() -> propagate(cartStub
+                                return grpcCall(() -> propagate(cartStub
                                         .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS),
                                         exchange)
                                         .clearCart(com.estudo.cart.grpc.CartProto.ClearCartRequest
@@ -91,7 +91,7 @@ public class OrderAdapter extends AbstractRestAdapter {
 
     private Mono<Void> list(ServerWebExchange exchange) {
         long userId = userId(exchange);
-        return Mono.fromCallable(() -> propagate(orderStub
+        return grpcCall(() -> propagate(orderStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .listOrders(ListOrdersRequest.newBuilder().setUserId(userId).build()))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -101,7 +101,7 @@ public class OrderAdapter extends AbstractRestAdapter {
 
     private Mono<Void> get(ServerWebExchange exchange) {
         long orderId = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> propagate(orderStub
+        return grpcCall(() -> propagate(orderStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getOrder(GetOrderRequest.newBuilder().setOrderId(orderId).build()))
                 .subscribeOn(Schedulers.boundedElastic())

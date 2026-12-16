@@ -5,14 +5,22 @@ import com.estudo.gateway.security.TokenService;
 import com.estudo.gateway.security.UnauthorizedException;
 import com.estudo.gateway.support.RestSupport;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.stub.AbstractStub;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+import reactor.util.retry.Retry;
 
+import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.function.Function;
 
 /**
@@ -25,9 +33,57 @@ public abstract class AbstractRestAdapter implements RestGrpcAdapter {
     protected final RestSupport support;
     protected final TokenService tokenService;
 
+    private static final Logger log = LoggerFactory.getLogger(AbstractRestAdapter.class);
+
+    /** Numero de retentativas alem da chamada inicial (total de 3 tentativas,
+     *  alinhado com os GrpcRetry dos servicos order/cart — Fase 5 / Task 02).
+     *  Atencao: o maxAttempts do reactor conta as RETENTATIVAS (nao o total). */
+    private static final long RETRY_MAX_RETRIES = 2;
+    private static final long RETRY_BASE_BACKOFF_MS = 200;
+
     protected AbstractRestAdapter(RestSupport support, TokenService tokenService) {
         this.support = support;
         this.tokenService = tokenService;
+    }
+
+    /**
+     * Chamada gRPC bloqueante com retry + backoff exponencial (Fase 5 /
+     * Task 02, ADR-002). Regras:
+     *
+     * - Retenta SOMENTE em UNAVAILABLE: falha de transporte em que a chamada
+     *   nao foi processada pelo servidor — seguro inclusive para operacoes
+     *   mutantes (criar pedido, adicionar ao carrinho, etc.).
+     * - NAO retenta em DEADLINE_EXCEEDED (o servidor pode ter processado a
+     *   chamada — estouro de tempo, nao de transporte); o codigo propagate
+     *   para o mapeamento central do GrpcBridge (UNAVAILABLE/DEADLINE_EXCEEDED
+     *   -> 503, INVALID_ARGUMENT -> 400, NOT_FOUND -> 404, etc.).
+     * - Backoff exponencial com jitter: 200ms -> 400ms (3 tentativas no total).
+     */
+    protected <T> Mono<T> grpcCall(Callable<T> call) {
+        return Mono.fromCallable(call)
+                .subscribeOn(Schedulers.boundedElastic())
+                .retryWhen(Retry.backoff(RETRY_MAX_RETRIES, Duration.ofMillis(RETRY_BASE_BACKOFF_MS))
+                        .jitter(0.5)
+                        .filter(AbstractRestAdapter::retryable)
+                        .doBeforeRetry(signal -> log.warn(
+                                "chamada gRPC falhou ({}); tentativa {} de {} — retry com backoff",
+                                codeOf(signal.failure()), signal.totalRetries() + 1, RETRY_MAX_RETRIES + 1))
+                        // Esgotadas as retentativas: propaga a falha original
+                        // (StatusRuntimeException) para o mapeamento central do
+                        // GrpcBridge (UNAVAILABLE -> 503), em vez do wrapper
+                        // "Retries exhausted" do reactor.
+                        .onRetryExhaustedThrow((spec, signal) -> signal.failure()));
+    }
+
+    private static boolean retryable(Throwable error) {
+        return error instanceof StatusRuntimeException grpc
+                && grpc.getStatus().getCode() == Status.Code.UNAVAILABLE;
+    }
+
+    private static String codeOf(Throwable error) {
+        return error instanceof StatusRuntimeException grpc
+                ? String.valueOf(grpc.getStatus().getCode())
+                : error.getClass().getSimpleName();
     }
 
     @Override

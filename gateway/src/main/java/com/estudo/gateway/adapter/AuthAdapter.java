@@ -46,7 +46,7 @@ public class AuthAdapter extends AbstractRestAdapter {
         return support.jsonBody(exchange).flatMap(body -> {
             String email = requiredText(body, "email");
             String password = requiredText(body, "password");
-            return Mono.fromCallable(() -> propagate(authStub
+            return grpcCall(() -> propagate(authStub
                     .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .register(RegisterRequest.newBuilder()
                             .setEmail(email).setPassword(password).build()))
@@ -62,7 +62,7 @@ public class AuthAdapter extends AbstractRestAdapter {
         return support.jsonBody(exchange).flatMap(body -> {
             String email = requiredText(body, "email");
             String password = requiredText(body, "password");
-            return Mono.fromCallable(() -> propagate(authStub
+            return grpcCall(() -> propagate(authStub
                     .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .login(LoginRequest.newBuilder()
                             .setEmail(email).setPassword(password).build()))

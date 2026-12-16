@@ -52,7 +52,7 @@ public class CartAdapter extends AbstractRestAdapter {
 
     private Mono<Void> get(ServerWebExchange exchange) {
         long userId = userId(exchange);
-        return Mono.fromCallable(() -> propagate(cartStub
+        return grpcCall(() -> propagate(cartStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .getCart(GetCartRequest.newBuilder().setUserId(userId).build()))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -67,7 +67,7 @@ public class CartAdapter extends AbstractRestAdapter {
                     .setUserId(userId)
                     .setProductId((long) requiredNumber(body, "productId"))
                     .setQuantity((int) requiredNumber(body, "quantity"));
-            return Mono.fromCallable(() -> propagate(cartStub
+            return grpcCall(() -> propagate(cartStub
                     .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                     .addItem(request.build()))
                     .subscribeOn(Schedulers.boundedElastic())
@@ -79,7 +79,7 @@ public class CartAdapter extends AbstractRestAdapter {
     private Mono<Void> remove(ServerWebExchange exchange) {
         long userId = userId(exchange);
         long productId = lastPathSegmentLong(exchange);
-        return Mono.fromCallable(() -> propagate(cartStub
+        return grpcCall(() -> propagate(cartStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .removeItem(RemoveItemRequest.newBuilder()
                         .setUserId(userId).setProductId(productId).build()))
@@ -90,7 +90,7 @@ public class CartAdapter extends AbstractRestAdapter {
 
     private Mono<Void> clear(ServerWebExchange exchange) {
         long userId = userId(exchange);
-        return Mono.fromCallable(() -> propagate(cartStub
+        return grpcCall(() -> propagate(cartStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .clearCart(ClearCartRequest.newBuilder().setUserId(userId).build()))
                 .subscribeOn(Schedulers.boundedElastic())

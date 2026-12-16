@@ -44,7 +44,7 @@ public class NotificationAdapter extends AbstractRestAdapter {
         int limit = Integer.parseInt(exchange.getRequest().getQueryParams()
                 .getFirst("limit") == null ? "0"
                 : exchange.getRequest().getQueryParams().getFirst("limit"));
-        return Mono.fromCallable(() -> propagate(notificationStub
+        return grpcCall(() -> propagate(notificationStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
                 .listNotifications(com.estudo.notification.grpc.NotificationProto
                         .ListNotificationsRequest.newBuilder().setLimit(limit).build()))

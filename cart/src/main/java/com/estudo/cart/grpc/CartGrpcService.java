@@ -49,12 +49,14 @@ public class CartGrpcService extends CartServiceGrpc.CartServiceImplBase {
     @Override
     public void addItem(AddItemRequest request, StreamObserver<CartResponse> observer) {
         try {
-            // snapshot do produto via catalog-service (gRPC, deadline por chamada)
-            var product = catalogStub
-                    .withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
-                    .getProduct(com.estudo.catalog.grpc.CatalogProto.GetProductRequest.newBuilder()
-                            .setId(request.getProductId()).build())
-                    .getProduct();
+            // snapshot do produto via catalog-service (gRPC, deadline por chamada
+            // + retry com backoff em UNAVAILABLE — Fase 5 / Task 02)
+            var product = GrpcRetry.call("getProduct(produto=" + request.getProductId() + ")",
+                    () -> catalogStub
+                            .withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                            .getProduct(com.estudo.catalog.grpc.CatalogProto.GetProductRequest.newBuilder()
+                                    .setId(request.getProductId()).build())
+                            .getProduct());
             CartView view = cartService.add(request.getUserId(), request.getProductId(),
                     product.getName(), BigDecimal.valueOf(product.getPrice()), request.getQuantity());
             observer.onNext(CartResponse.newBuilder().setCart(toProto(view)).build());

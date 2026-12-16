@@ -49,6 +49,7 @@ Extras didáticos por serviço:
 - **Banco por serviço:** Postgres (1 container por serviço) + Spring Data JPA/Flyway por serviço.
 - **Docker Compose:** 6 serviços + RabbitMQ + gateway + bancos.
 - **Observabilidade mínima:** logs estruturados (JSON via logback + logstash-logback-encoder, campo `service` + `requestId` no MDC) + health endpoint (actuator) em cada serviço — HTTP de observacao: auth 8090, catalog 8091, cart 8092, order 8093, payment 8094, notification 8095, gateway 8088.
+- **Deadlines + retries (ADR-002):** deadline por chamada em todas as chamadas gRPC (2s padrão; 4s no CreateOrder do gateway); retry com backoff exponencial (200ms→400ms, jitter, 3 tentativas) SOMENTE em `UNAVAILABLE` — `GrpcRetry` nos serviços (order/cart) e `grpcCall` (reactor `Retry.backoff`) no gateway; `DEADLINE_EXCEEDED` não é retentado e mapeia para 503 na borda.
 
 ## 5. Fluxo principal (checkout)
 
