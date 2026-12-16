@@ -93,7 +93,7 @@ test-agent-code/
 ## 4. Regras de trabalho (para agentes)
 
 1. **Ordem de leitura antes de agir:** `AGENTS.md` → `ROADMAP.md` → `ARCHITECTURE.md` → plano da fase atual (`plano.md` + tasks).
-2. **Uma task por vez.** Atualize o campo `Status:` no topo da task: `pendente` → `em-andamento` → `concluída`.
+2. **Uma task por vez.** Atualize o campo `Status:` no topo da task: `pendente` → `em-andamento` → `concluída`. Ao mudar para `concluída`, marque os critérios de aceitação (`- [ ]` → `- [x]`) e registre evidências na seção **Notas**.
 3. **Não reabra decisões fechadas** sem criar um novo ADR em `docs/decisoes-tecnicas.md` e discutir em `docs/discussoes.md`.
 4. **Dúvidas e trade-offs** vão para `docs/discussoes.md` (formato: contexto → opções → status).
 5. **Consistência:** mudança na arquitetura deve refletir em `ARCHITECTURE.md` e, se mudar decisão, no plano mestre + ADR.

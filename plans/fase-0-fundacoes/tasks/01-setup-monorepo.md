@@ -18,9 +18,9 @@ Criar a estrutura base do mono-repo com um módulo por serviço (build unificado
 
 ## Critérios de aceitação
 
-- [ ] Estrutura de pastas/módulos por serviço criada.
-- [ ] Build raiz compila com Java 21 / Spring Boot 3 configurados.
-- [ ] Git inicializado com `.gitignore`.
+- [x] Estrutura de pastas/módulos por serviço criada.
+- [x] Build raiz compila com Java 21 / Spring Boot 3 configurados.
+- [x] Git inicializado com `.gitignore`.
 
 ## Notas
 
