@@ -9,6 +9,8 @@ import com.estudo.catalog.grpc.CatalogProto.GetProductResponse;
 import com.estudo.catalog.grpc.CatalogProto.ListProductsRequest;
 import com.estudo.catalog.grpc.CatalogProto.ListProductsResponse;
 import com.estudo.catalog.grpc.CatalogProto.Product;
+import com.estudo.catalog.grpc.CatalogProto.ReleaseStockRequest;
+import com.estudo.catalog.grpc.CatalogProto.ReleaseStockResponse;
 import com.estudo.catalog.grpc.CatalogProto.ReserveStockRequest;
 import com.estudo.catalog.grpc.CatalogProto.ReserveStockResponse;
 import com.estudo.catalog.grpc.CatalogProto.UpdateProductRequest;
@@ -23,7 +25,7 @@ import net.devh.boot.grpc.server.service.GrpcService;
 
 import java.math.BigDecimal;
 
-/** Endpoint gRPC do catalog-service (CRUD + ReserveStock). */
+/** Endpoint gRPC do catalog-service (CRUD + ReserveStock/ReleaseStock). */
 @GrpcService
 public class CatalogGrpcService extends CatalogServiceGrpc.CatalogServiceImplBase {
 
@@ -111,6 +113,23 @@ public class CatalogGrpcService extends CatalogServiceGrpc.CatalogServiceImplBas
             boolean reserved = catalogService.reserveStock(request.getProductId(), request.getQuantity());
             observer.onNext(ReserveStockResponse.newBuilder()
                     .setReserved(reserved)
+                    .setProductId(request.getProductId())
+                    .setQuantity(request.getQuantity())
+                    .build());
+            observer.onCompleted();
+        } catch (IllegalArgumentException e) {
+            observer.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            observer.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void releaseStock(ReleaseStockRequest request, StreamObserver<ReleaseStockResponse> observer) {
+        try {
+            boolean released = catalogService.releaseStock(request.getProductId(), request.getQuantity());
+            observer.onNext(ReleaseStockResponse.newBuilder()
+                    .setReleased(released)
                     .setProductId(request.getProductId())
                     .setQuantity(request.getQuantity())
                     .build());

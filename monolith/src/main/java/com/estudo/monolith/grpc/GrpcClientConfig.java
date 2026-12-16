@@ -4,7 +4,6 @@ import com.estudo.auth.grpc.AuthServiceGrpc;
 import com.estudo.cart.grpc.CartServiceGrpc;
 import com.estudo.catalog.grpc.CatalogServiceGrpc;
 import com.estudo.order.grpc.OrderServiceGrpc;
-import com.estudo.payment.grpc.PaymentServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import org.springframework.context.annotation.Bean;
@@ -12,9 +11,10 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Cliente gRPC do monolito para os servicos extraidos (ADR-002).
- * Fase 2/3: auth (9090), catalog (9091), cart (9092), order (9093) e
- * payment (9094). O deadline eh aplicado POR CHAMADA nos services
- * (descoberta das tasks anteriores).
+ * Fase 2/3: auth (9090), catalog (9091), cart (9092) e order (9093). O
+ * payment (9094) eh chamado pelo order-service (saga, task 04), nao pelo
+ * monolito. O deadline eh aplicado POR CHAMADA nos services (descoberta das
+ * tasks anteriores).
  */
 @Configuration
 public class GrpcClientConfig {
@@ -59,15 +59,5 @@ public class GrpcClientConfig {
     @Bean
     public OrderServiceGrpc.OrderServiceBlockingStub orderStub(ManagedChannel orderChannel) {
         return OrderServiceGrpc.newBlockingStub(orderChannel);
-    }
-
-    @Bean(destroyMethod = "shutdown")
-    public ManagedChannel paymentChannel() {
-        return ManagedChannelBuilder.forAddress("localhost", 9094).usePlaintext().build();
-    }
-
-    @Bean
-    public PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub(ManagedChannel paymentChannel) {
-        return PaymentServiceGrpc.newBlockingStub(paymentChannel);
     }
 }

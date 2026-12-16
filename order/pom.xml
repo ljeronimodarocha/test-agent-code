@@ -28,6 +28,23 @@
       <version>${net-devh.version}</version>
     </dependency>
 
+    <!-- Cliente gRPC da saga: catalog (ReserveStock/ReleaseStock) + payment (Charge/Refund) -->
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-netty-shaded</artifactId>
+      <version>${grpc.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-protobuf</artifactId>
+      <version>${grpc.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-stub</artifactId>
+      <version>${grpc.version}</version>
+    </dependency>
+
     <!-- Eventos assincronos: RabbitMQ (ADR-003) -->
     <dependency>
       <groupId>org.springframework.boot</groupId>

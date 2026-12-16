@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+// Contrato do payment-service (ROADMAP 3.5 + ADR-002/007).
+// Charge leva idempotency_key (D-003 opcao (a): unicidade no banco).
+// Refund aciona o estorno no cancelamento da saga (task 04).
+package payment;
+
+option java_package = "com.estudo.payment.grpc";
+option java_outer_classname = "PaymentProto";
+
+service PaymentService {
+  rpc Charge (ChargeRequest) returns (ChargeResponse);
+  rpc GetPayment (GetPaymentRequest) returns (GetPaymentResponse);
+  rpc Refund (RefundRequest) returns (RefundResponse);
+}
+
+message Payment {
+  int64 id = 1;
+  int64 order_id = 2;
+  double amount = 3;
+  string status = 4;        // APPROVED | FAILED | REFUNDED
+  string idempotency_key = 5;
+}
+
+message ChargeRequest {
+  int64 order_id = 1;
+  double amount = 2;
+  string idempotency_key = 3;
+}
+
+message ChargeResponse {
+  Payment payment = 1;
+  bool deduplicated = 2; // true quando a key ja existia (retry nao duplicou)
+}
+
+message GetPaymentRequest {
+  int64 order_id = 1;
+}
+
+message GetPaymentResponse {
+  Payment payment = 1;
+}
+
+message RefundRequest {
+  int64 order_id = 1;
+}
+
+message RefundResponse {
+  Payment payment = 1;
+}

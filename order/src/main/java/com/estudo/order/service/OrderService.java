@@ -1,22 +1,36 @@
 package com.estudo.order.service;
 
+import com.estudo.catalog.grpc.CatalogProto.ReleaseStockRequest;
+import com.estudo.catalog.grpc.CatalogProto.ReserveStockRequest;
+import com.estudo.catalog.grpc.CatalogServiceGrpc;
+import com.estudo.order.config.RabbitMqConfig;
 import com.estudo.order.domain.Order;
 import com.estudo.order.domain.OrderEvent;
 import com.estudo.order.domain.OrderItem;
 import com.estudo.order.events.OrderEventPublisher;
+import com.estudo.order.grpc.CatalogClientConfig;
+import com.estudo.order.grpc.PaymentClientConfig;
 import com.estudo.order.repo.OrderEventRepository;
 import com.estudo.order.repo.OrderItemRepository;
 import com.estudo.order.repo.OrderRepository;
+import com.estudo.payment.grpc.PaymentProto.ChargeRequest;
+import com.estudo.payment.grpc.PaymentServiceGrpc;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Regras do order-service (orquestrador da saga, ADR-006):
- * maquina de estados PENDING -> CONFIRMED/CANCELLED + eventos RabbitMQ.
+ * - Maquina de estados PENDING -> CONFIRMED/CANCELLED + eventos RabbitMQ.
+ * - Saga checkout (task 04): ao criar pedido (pending), orquestra
+ *   ReserveStock (catalog) + Charge (payment, idempotencia). Sucesso ->
+ *   confirmed; falha -> compensa (libera estoque, refund se cobrado) ->
+ *   cancelled. SEM transacao distribuida (cada servico tem transacao local).
  */
 @Service
 public class OrderService {
@@ -32,16 +46,22 @@ public class OrderService {
     private final OrderItemRepository orderItemRepository;
     private final OrderEventRepository orderEventRepository;
     private final OrderEventPublisher eventPublisher;
+    private final CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub;
+    private final PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub;
 
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
-                        OrderEventRepository orderEventRepository, OrderEventPublisher eventPublisher) {
+                        OrderEventRepository orderEventRepository, OrderEventPublisher eventPublisher,
+                        CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub,
+                        PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderEventRepository = orderEventRepository;
         this.eventPublisher = eventPublisher;
+        this.catalogStub = catalogStub;
+        this.paymentStub = paymentStub;
     }
 
-    /** Cria pedido PENDING a partir do snapshot do carrinho + publica order.created. */
+    /** Cria pedido PENDING + publica order.created, e dispara a saga. */
     @Transactional
     public OrderView create(long userId, List<ItemView> items) {
         if (items == null || items.isEmpty()) {
@@ -55,7 +75,76 @@ public class OrderService {
         order.setItems(orderItemRepository.findByOrderId(order.getId()));
         orderEventRepository.save(new OrderEvent(order.getId(), "CREATED"));
         eventPublisher.publishCreated(order.getId(), order.getUserId(), total(order).doubleValue());
-        return toView(order);
+        return runSaga(order);
+    }
+
+    /**
+     * Saga (ADR-006): ReserveStock por item + Charge. Sucesso -> CONFIRMED;
+     * qualquer falha -> compensacao em ordem inversa (ReleaseStock + Refund
+     * quando ja cobrado) -> CANCELLED. Sem transacao distribuida.
+     */
+    private OrderView runSaga(Order order) {
+        List<ItemView> items = order.getItems().stream()
+                .map(i -> new ItemView(i.getProductId(), i.getName(), i.getQuantity(), i.getUnitPrice()))
+                .toList();
+        List<ItemView> reserved = new ArrayList<>();
+        boolean charged = false;
+        try {
+            for (ItemView item : items) {
+                boolean ok = catalogStub
+                        .withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                        .reserveStock(ReserveStockRequest.newBuilder()
+                                .setProductId(item.productId()).setQuantity(item.quantity()).build())
+                        .getReserved();
+                if (!ok) {
+                    throw new IllegalStateException("estoque insuficiente para o produto " + item.productId());
+                }
+                reserved.add(item);
+            }
+
+            BigDecimal total = total(order);
+            var charge = paymentStub
+                    .withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                    .charge(ChargeRequest.newBuilder()
+                            .setOrderId(order.getId())
+                            .setAmount(total.doubleValue())
+                            .setIdempotencyKey("order-" + order.getId())
+                            .build());
+            String status = charge.getPayment().getStatus();
+            charged = "APPROVED".equals(status);
+            if (!charged) {
+                throw new IllegalStateException("pagamento falhou (" + status + ")");
+            }
+
+            return transition(order, Order.Status.CONFIRMED, "CONFIRMED");
+        } catch (Exception e) {
+            System.out.println("[saga] pedido " + order.getId() + " falhou: " + e.getMessage()
+                    + " -> compensando");
+            compensate(order, reserved, charged);
+            return transition(order, Order.Status.CANCELLED, "CANCELLED");
+        }
+    }
+
+    /** Compensacao: libera estoque reservado e estorna se ja cobrado. */
+    private void compensate(Order order, List<ItemView> reserved, boolean charged) {
+        for (ItemView item : reserved) {
+            try {
+                catalogStub.withDeadlineAfter(CatalogClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                        .releaseStock(ReleaseStockRequest.newBuilder()
+                                .setProductId(item.productId()).setQuantity(item.quantity()).build());
+            } catch (Exception e) {
+                System.out.println("[saga] release falhou para produto " + item.productId() + ": " + e.getMessage());
+            }
+        }
+        if (charged) {
+            try {
+                paymentStub.withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                        .refund(com.estudo.payment.grpc.PaymentProto.RefundRequest.newBuilder()
+                                .setOrderId(order.getId()).build());
+            } catch (Exception e) {
+                System.out.println("[saga] refund falhou para pedido " + order.getId() + ": " + e.getMessage());
+            }
+        }
     }
 
     public OrderView get(long orderId) {
@@ -66,27 +155,28 @@ public class OrderService {
         return orderRepository.findByUserId(userId).stream().map(this::toView).toList();
     }
 
-    /** pending -> confirmed (pagamento aprovado; usado pela saga/task 04 e pelo monolito ate la). */
+    /** pending -> confirmed (uso direto/gRPC; a saga usa o mesmo caminho). */
     @Transactional
     public OrderView confirm(long orderId) {
-        Order order = find(orderId);
-        requireStatus(order, Order.Status.PENDING, "confirmar");
-        order.setStatus(Order.Status.CONFIRMED);
-        orderRepository.save(order);
-        orderEventRepository.save(new OrderEvent(order.getId(), "CONFIRMED"));
-        eventPublisher.publishConfirmed(order.getId(), order.getUserId(), total(order).doubleValue());
-        return toView(order);
+        return transition(find(orderId), Order.Status.CONFIRMED, "CONFIRMED");
     }
 
-    /** pending -> cancelled (compensacao; usado pela saga/task 04). */
+    /** pending -> cancelled (uso direto/gRPC). */
     @Transactional
     public OrderView cancel(long orderId) {
-        Order order = find(orderId);
-        requireStatus(order, Order.Status.PENDING, "cancelar");
-        order.setStatus(Order.Status.CANCELLED);
+        return transition(find(orderId), Order.Status.CANCELLED, "CANCELLED");
+    }
+
+    private OrderView transition(Order order, Order.Status next, String event) {
+        requireStatus(order, Order.Status.PENDING, event.toLowerCase());
+        order.setStatus(next);
         orderRepository.save(order);
-        orderEventRepository.save(new OrderEvent(order.getId(), "CANCELLED"));
-        eventPublisher.publishCancelled(order.getId(), order.getUserId(), total(order).doubleValue());
+        orderEventRepository.save(new OrderEvent(order.getId(), event));
+        if (next == Order.Status.CONFIRMED) {
+            eventPublisher.publishConfirmed(order.getId(), order.getUserId(), total(order).doubleValue());
+        } else {
+            eventPublisher.publishCancelled(order.getId(), order.getUserId(), total(order).doubleValue());
+        }
         return toView(order);
     }
 

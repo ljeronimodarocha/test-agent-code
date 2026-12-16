@@ -114,6 +114,17 @@ public class CatalogService {
         return true;
     }
 
+    /** Liberação de estoque (compensação da saga): devolve o saldo reservado. */
+    @Transactional
+    @CacheEvict(value = CacheConfig.CACHE_PRODUCTS, allEntries = true)
+    public boolean releaseStock(long productId, int quantity) {
+        Stock stock = stockRepository.findByProductId(productId)
+                .orElseThrow(() -> new IllegalArgumentException("estoque inexistente para o produto: " + productId));
+        stock.setQuantity(stock.getQuantity() + quantity);
+        stockRepository.save(stock);
+        return true;
+    }
+
     private ProductView toView(Product product) {
         String categoryName = categoryRepository.findById(product.getCategoryId())
                 .map(Category::getName).orElse("");

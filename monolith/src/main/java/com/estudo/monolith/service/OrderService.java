@@ -3,7 +3,6 @@ package com.estudo.monolith.service;
 import com.estudo.monolith.grpc.GrpcClientConfig;
 import com.estudo.order.grpc.OrderProto;
 import com.estudo.order.grpc.OrderProto.CancelOrderRequest;
-import com.estudo.order.grpc.OrderProto.ConfirmOrderRequest;
 import com.estudo.order.grpc.OrderProto.CreateOrderRequest;
 import com.estudo.order.grpc.OrderProto.GetOrderRequest;
 import com.estudo.order.grpc.OrderProto.ListOrdersRequest;
@@ -18,10 +17,10 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Pedidos do monolito apos a extracao (Fase 3 / Tasks 02-03): pedidos vivem no
- * order-service e a cobranca no payment-service (ambos via gRPC). O checkout
- * transitional ainda notifica localmente (task 05); a saga orquestrada no
- * order-service chega na task 04.
+ * Pedidos do monolito apos a extracao (Fase 3 / Tasks 02-04): pedidos vivem no
+ * order-service e a saga (ReserveStock + Charge + compensacao) e orquestrada
+ * LA no order-service (ADR-006). O monolito so orquestra a interface:
+ * carrinho -> CreateOrder (saga) -> notificacao local -> limpa carrinho.
  */
 @Service
 public class OrderService {
@@ -35,23 +34,19 @@ public class OrderService {
 
     private final OrderServiceGrpc.OrderServiceBlockingStub orderStub;
     private final CartService cartService;
-    private final PaymentService paymentService;
     private final NotificationService notificationService;
 
     public OrderService(OrderServiceGrpc.OrderServiceBlockingStub orderStub,
-                        CartService cartService, PaymentService paymentService,
-                        NotificationService notificationService) {
+                        CartService cartService, NotificationService notificationService) {
         this.orderStub = orderStub;
         this.cartService = cartService;
-        this.paymentService = paymentService;
         this.notificationService = notificationService;
     }
 
     /**
      * Checkout transitional: carrinho via cart-service (gRPC) -> CreateOrder
-     * (pending + order.created no RabbitMQ) -> cobranca no payment-service
-     * (gRPC, idempotencia) -> ConfirmOrder (order.confirmed) -> notificacao
-     * local -> limpa o carrinho (gRPC).
+     * (a saga roda no order-service: ReserveStock + Charge, confirmed/cancelled
+     * + eventos RabbitMQ). Se confirmado: notificacao local + limpa carrinho.
      */
     public OrderView checkout(long userId) {
         var cart = cartService.get(userId);
@@ -64,23 +59,15 @@ public class OrderService {
             create.addItems(toItemProto(item));
         }
         OrderView order = toView(call(() -> orderStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS + 2, TimeUnit.SECONDS)
                 .createOrder(create.build()).getOrder()));
 
-        var charge = paymentService.charge(order.id(), order.total());
-        if (!"APPROVED".equals(charge.status())) {
-            // Gateway simulado falhou: pedido permanece PENDING (compensacao/cancel
-            // entra na saga da task 04). Idempotency key permite retry sem duplicar.
-            throw new IllegalStateException("pagamento falhou (" + charge.status()
-                    + "): pedido " + order.id() + " permanece pendente");
+        if (!"CONFIRMED".equals(order.status())) {
+            throw new IllegalStateException("saga falhou: pedido " + order.id()
+                    + " ficou em " + order.status() + " (carrinho preservado)");
         }
-        long orderId = order.id();
-        order = toView(call(() -> orderStub
-                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
-                .confirmOrder(ConfirmOrderRequest.newBuilder().setOrderId(orderId).build()).getOrder()));
 
         notificationService.notifyOrderConfirmed(order.id(), order.userId(), order.total());
-
         cartService.clear(userId);
         return order;
     }
@@ -100,7 +87,7 @@ public class OrderService {
                 .toList();
     }
 
-    /** Cancela um pedido pendente (usado no fluxo de erro/compensacao). */
+    /** Cancela um pedido pendente (uso direto; a saga cancela sozinha). */
     public OrderView cancel(long orderId) {
         return toView(call(() -> orderStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
