@@ -38,15 +38,15 @@ Prioridades desta fase (nesta ordem):
 | 01 | [Organização do módulo](tasks/01-organizacao-modulo.md) | — | concluída |
 | 02 | [Legibilidade: cenários e assertions](tasks/02-legibilidade-cenarios.md) | 01 | concluída |
 | 03 | [Performance: parser cacheado e expiração determinística](tasks/03-performance-validacao.md) | 01 | concluída |
-| 04 | [Testes JUnit dos cenários](tasks/04-testes-junit.md) | 02, 03 | pendente |
+| 04 | [Testes JUnit dos cenários](tasks/04-testes-junit.md) | 02, 03 | concluída |
 
 ## Critérios de sucesso da fase
 
-- [ ] `mvn -q -pl jwt-lab test` compila e roda os testes JUnit; todos passam.
-- [ ] O demo (`JwtLabMain`) continua executando os 5 cenários com o mesmo resultado final (RESUMO OK).
-- [ ] Pacote único organizado: token (reutilizável) separado dos cenários (demo); configuração num lugar só.
-- [ ] Sem valores mágicos no código (constantes nomeadas).
-- [ ] `validate()` usa parser cacheado; cenário de expiração não depende de sleep ≥ 2s.
+- [x] `mvn -q -pl jwt-lab test` compila e roda os testes JUnit; todos passam.
+- [x] O demo (`JwtLabMain`) continua executando os 5 cenários com o mesmo resultado final (RESUMO OK).
+- [x] Pacote único organizado: token (reutilizável) separado dos cenários (demo); configuração num lugar só.
+- [x] Sem valores mágicos no código (constantes nomeadas).
+- [x] `validate()` usa parser cacheado; cenário de expiração não depende de sleep ≥ 2s.
 
 ## Referências
 

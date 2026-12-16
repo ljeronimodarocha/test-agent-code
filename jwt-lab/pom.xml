@@ -48,5 +48,12 @@
       <groupId>org.springframework</groupId>
       <artifactId>spring-jcl</artifactId>
     </dependency>
+    <!-- Testes JUnit 5 (Fase 7 / Task 04). Sem versao: gerenciada pelo parent
+         (spring-boot-starter-parent 3.3.5); o surefire do parent ja suporta JUnit 5. -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>
