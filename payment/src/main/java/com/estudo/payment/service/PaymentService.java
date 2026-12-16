@@ -3,8 +3,11 @@ package com.estudo.payment.service;
 import com.estudo.payment.domain.Payment;
 import com.estudo.payment.repo.PaymentRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.concurrent.ThreadLocalRandom;
@@ -24,19 +27,43 @@ public class PaymentService {
     }
 
     private final PaymentRepository paymentRepository;
+    private final TransactionTemplate transactionTemplate;
     private final double failureRate;
     private final long maxDelayMs;
 
     public PaymentService(PaymentRepository paymentRepository,
+                          PlatformTransactionManager transactionManager,
                           @Value("${payment.gateway.failure-rate:0.3}") double failureRate,
                           @Value("${payment.gateway.max-delay-ms:800}") long maxDelayMs) {
         this.paymentRepository = paymentRepository;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.failureRate = failureRate;
         this.maxDelayMs = maxDelayMs;
     }
 
-    @Transactional
+    /**
+     * Charge idempotente (D-003 opcao (a)). Cada tentativa roda em uma
+     * transacao propria (TransactionTemplate). Em corrida — duas chamadas
+     * concorrentes com a mesma key — o UNIQUE (payments.idempotency_key) barra
+     * a duplicata; a segunda tentativa (nova transacao) reencontra a cobranca
+     * gravada pela concorrente e a devolve, sem duplicar (Fase 5 / Task 03).
+     *
+     * Observacao: apos o estouro do UNIQUE, a transacao do PostgreSQL fica
+     * "aborted" (comandos ignorados ate o fim do bloco) — por isso a re-leitura
+     * da corrida precisa de uma NOVA transacao, nao da mesma sessao poluida.
+     */
     public ChargeResult charge(long orderId, BigDecimal amount, String idempotencyKey) {
+        try {
+            return transactionTemplate.execute(status -> chargeOnce(orderId, amount, idempotencyKey));
+        } catch (DataIntegrityViolationException e) {
+            System.out.println("[gateway] corrida na key=" + idempotencyKey
+                    + " — re lendo em nova transacao (UNIQUE barra a duplicata)");
+            return transactionTemplate.execute(status -> chargeOnce(orderId, amount, idempotencyKey));
+        }
+    }
+
+    /** Uma tentativa de cobranca, em transacao propria. */
+    private ChargeResult chargeOnce(long orderId, BigDecimal amount, String idempotencyKey) {
         // Idempotencia (D-003 opcao (a)): key ja existente -> devolve sem cobrar de novo.
         var existing = paymentRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {

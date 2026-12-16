@@ -52,10 +52,10 @@ Formato: **status → contexto → decisão → consequências**.
 
 ## ADR-007 — Idempotência no payment
 
-- **Status:** Aceita (detalhe em aberto — ver D-003)
+- **Status:** Aceita (estratégia confirmada — D-003 resolvido: opcao (a))
 - **Contexto:** Retry de cobrança não deve duplicar charge.
-- **Decisão:** `idempotency_key` no proto `Charge`; `payment-service` deduplica.
-- **Consequências:** Tabela `payments` com `idempotency_key`; estratégia de armazenamento a confirmar.
+- **Decisão:** `idempotency_key` no proto `Charge`; `payment-service` deduplica via unicidade no banco (`payments.idempotency_key` UNIQUE).
+- **Consequências:** Tabela `payments` com `idempotency_key` UNIQUE. Corrida (duas chamadas concorrentes com a mesma key) tratada no `PaymentService`: cada tentativa em transacao propria (`TransactionTemplate`); ao estourar o UNIQUE, re-le em nova transacao e devolve a cobranca existente (detalhe: apos o estouro o PostgreSQL aborta a transacao — "current transaction is aborted" — logo a re-leitura exige nova transacao). Validado na Fase 5 / Task 03.
 
 ## ADR-008 — Mono-repo inicial (módulos por serviço)
 
