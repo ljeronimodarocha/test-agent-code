@@ -1,7 +1,7 @@
 # Task 03 — Limpeza de dados dos testes
 
 **Plano:** `.agents/plans/fase-8-e2e-playwright/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** 02
 
 ## Objetivo
@@ -24,10 +24,10 @@ Script `cleanup.sh <runId>` que remove **só os dados criados pelos testes** (ca
 
 ## Critérios de aceitação
 
-- [ ] `cleanup.sh <runId>` remove users/products/carts/orders(order_items+order_events)/payments/notifications criados pelo run.
-- [ ] Seed (categories + produtos de referência) **preservado**.
-- [ ] Idempotente: rodar duas vezes / runId sem dados = no-op sem erro.
-- [ ] Integrado no harness (pré + pós execução).
+- [x] `cleanup.sh <runId>` remove users/products/carts/orders(order_items+order_events)/payments/notifications criados pelo run.
+- [x] Seed (categories + produtos de referência) **preservado**.
+- [x] Idempotente: rodar duas vezes / runId sem dados = no-op sem erro.
+- [x] Integrado no harness (pré + pós execução).
 
 ## Notas
 
@@ -36,3 +36,9 @@ Script `cleanup.sh <runId>` que remove **só os dados criados pelos testes** (ca
 - `payments` não tem FK para `orders` (cross-DB) → delete por `order_id IN (...)`.
 - Notification payload é JSON (`{"event":...,"order_id":...,"user_id":...,"total":...}`) → delete por regex `"order_id":<id>[,}]`.
 - D-014.
+- **Evidências (2026-12-16):** `e2e/harness/cleanup.sh` criado — cascade por runId (catalog stock/products → auth users → order orders → cart carts → payment payments → notification por regex `"order_id":<ids>[,}]`); user_ids/order_ids coletados **antes** dos deletes downstream; `IN ()` vazio protegido (guard `-n`); self-check final (counts=0 ou exit 1).
+- Validação com dados sintéticos (runId `validate999` inserido via psql nos 6 bancos): 1ª execução = **7 DELETEs**, pós-contagens todas **0** (users/products/carts/orders/payments/notifications + stock órfão=0); 2ª execução = **DELETE 0** (idempotente); runId inexistente = **no-op exit 0**.
+- Seed preservado após cascade: categories `eletronicos`/`geral` + produtos `Teclado mecanico`/`Mouse sem fio` intactos.
+- Flags: `--reset-stock` → `UPDATE 2` (stock do seed 1→10 e 3→10, baseline **D-015** registrado em discussoes.md — o seed foi criado manualmente, sem registro no repo); `--purge-admin` → `DELETE 1` (admin removido; `stack.sh up` re-seed via `ON CONFLICT DO NOTHING`).
+- Integração: `stack.sh up [runId]` roda cleanup baseline após health 200 (re-seed ADMIN, port-forward idempotente); `stack.sh down [runId]` roda cleanup antes de encerrar o port-forward + restaurar estado (health 000 após down). Ciclo `up <runId>` → `down <runId>` → `up` validado; smoke spec segue passando (1 passed, 360ms).
+- Atenção cross-DB: cart_db/order_db **não** têm a tabela `products` (só catalog_db) — a validação sintética precisou buscar o product_id no catalog_db; o cleanup em si não depende disso (specs criam dados via REST).

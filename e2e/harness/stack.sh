@@ -4,8 +4,8 @@
 # e teardown (encerra o port-forward + restaura o estado determinístico).
 #
 # Uso:
-#   harness/stack.sh up    # verifica cluster, seed ADMIN, port-forward + health 200
-#   harness/stack.sh down  # encerra o port-forward (PID) e restaura estado
+#   harness/stack.sh up [runId]    # verifica cluster, seed ADMIN, port-forward + health 200; cleanup baseline do runId (opcional)
+#   harness/stack.sh down [runId]  # cleanup do runId (opcional) + encerra o port-forward (PID) + restaura estado
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -18,6 +18,10 @@ KUBECTL="${KUBECTL_BIN:-kubectl}"
 PID_FILE="$HERE/.port-forward.pid"
 LOG_FILE="$HERE/.port-forward.log"
 GATEWAY_URL="http://localhost:8088"
+
+# runId opcional (D-014): cleanup.sh roda antes (baseline) e depois (teardown)
+# da execução da suíte. Vazio = stack sem limpeza (manuseio manual).
+RUN_ID="${2:-}"
 
 # Seed do ADMIN (D-012): senha fixa — MESMA de ADMIN_PASSWORD em
 # e2e/helpers/data.ts (o login do helper adminClient depende disso).
@@ -111,9 +115,15 @@ up() {
   seed_admin
   start_port_forward
   wait_health
+  if [ -n "$RUN_ID" ]; then
+    "$HERE/cleanup.sh" "$RUN_ID" # baseline limpo antes da execução (D-014)
+  fi
 }
 
 down() {
+  if [ -n "$RUN_ID" ]; then
+    "$HERE/cleanup.sh" "$RUN_ID" # teardown: remove os dados do run (D-014)
+  fi
   if [ -f "$PID_FILE" ]; then
     local pid
     pid="$(cat "$PID_FILE")"
@@ -135,5 +145,5 @@ down() {
 case "${1:-up}" in
   up) up ;;
   down) down ;;
-  *) echo "uso: stack.sh up|down" >&2; exit 1 ;;
+  *) echo "uso: stack.sh up [runId] | down [runId]" >&2; exit 1 ;;
 esac

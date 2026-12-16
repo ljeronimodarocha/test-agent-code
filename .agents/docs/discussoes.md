@@ -192,6 +192,17 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 **Status:** Fechado como **(a)** — cascade por `runId` (ver plano da Fase 8, seção "Limpeza de dados"). user_ids/order_ids coletados antes dos deletes downstream; `cart_items`/`order_items`/`order_events` cascata via FK ON DELETE CASCADE; notifications por regex `"order_id":<id>[,}]` no payload JSON. Roda antes (baseline) e depois (teardown) de cada execução. Reabrir só com novo ADR.
 
+## D-015 — Baseline do `--reset-stock` no cleanup E2E (Fase 8 / Task 03)
+
+**Contexto:** O flag `--reset-stock` do `harness/cleanup.sh` restaura o estoque do seed ao "baseline", mas o seed (categories `eletronicos`/`geral` + produtos de referência `Teclado mecanico` e `Mouse sem fio`, criados manualmente nas fases anteriores) não tem registro em SQL/código no repo — os valores originais de estoque não são conhecidos (hoje: 1 e 3, parcialmente consumidos por runs manuais).
+
+**Opções:**
+- (a) **Baseline fixo (quantity=10)** para produtos não taggeados (`name NOT LIKE 'e2e-%'`) — determinístico e simples; valor arbitrário.
+- (b) Restaurar valores "originais" por produto — inviável (sem histórico).
+- (c) Omitir o flag — estoque do seed acumula consumo entre runs.
+
+**Status:** Fechado como **(a)** — `UPDATE stock SET quantity = 10 WHERE product_id IN (SELECT id FROM products WHERE name NOT LIKE 'e2e-%')`. As specs criam produtos próprios com estoque conhecido (`helpers/data.ts`), logo o estoque do seed só afeta higiene. Reabrir só com novo ADR.
+
 ---
 
 ## Questões abertas (sem opção definida)
