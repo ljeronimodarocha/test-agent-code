@@ -34,10 +34,29 @@ wait_ready_replicas() {
   exit 1
 }
 
+# Aguarda a terminação COMPLETA do pod (nenhum pod "payment-*"), não só
+# readyReplicas=0. Evita a corrida do drain/terminationGracePeriod: durante a
+# terminação o pod ainda pode servir, e um Charge logo após o scale-to-0
+# atingiria um pod terminando (retornando APPROVED em vez de UNAVAILABLE).
+# Métrica: contagem de pods "payment-*" (status.replicas vem ausente/null a 0).
+wait_terminated() {
+  local i count
+  for i in $(seq 1 60); do
+    count="$("$KUBECTL" -n "$NS" get pods --no-headers 2>/dev/null | awk '{print $1}' | grep -c '^payment-' || true)"
+    if [ "${count:-1}" = "0" ]; then
+      return 0
+    fi
+    sleep 2
+  done
+  echo "payment não terminou (pods payment=${count:-?}) em 120s" >&2
+  exit 1
+}
+
 case "$cmd" in
   down)
     "$KUBECTL" -n "$NS" scale deployment/payment --replicas=0
     wait_ready_replicas 0
+    wait_terminated
     echo "payment down (replicas=0, sem endpoints -> gRPC UNAVAILABLE)"
     ;;
   up)

@@ -78,7 +78,7 @@ O cluster tem dados residuais de execuções anteriores (users/orders/notificati
 | 03 | [Limpeza de dados dos testes](tasks/03-cleanup-dados.md) | 02 | **concluída** |
 | 04 | [E2E fluxo feliz](tasks/04-e2e-fluxo-feliz.md) | 02, 03 | **concluída** |
 | 05 | [E2E falha da saga + idempotência/retry](tasks/05-e2e-falha-e-idempotencia.md) | 02, 03 | **concluída** |
-| 06 | [E2E auth/autorização](tasks/06-e2e-auth-autorizacao.md) | 02, 03 | pendente |
+| 06 | [E2E auth/autorização](tasks/06-e2e-auth-autorizacao.md) | 02, 03 | **concluída** |
 
 ## Cenários de teste (detalhados)
 
@@ -115,14 +115,14 @@ O cluster tem dados residuais de execuções anteriores (users/orders/notificati
 
 ## Critérios de sucesso da fase (espelha `ROADMAP.md` §7)
 
-- [ ] `e2e/` roda com `npx playwright test` contra o cluster kind (gateway 8088 via port-forward) e **passa**.
-- [ ] Fluxo completo: registrar → carrinho → checkout → pagamento → **notificação** (happy path, CONFIRMED + `order.confirmed` persistido).
-- [ ] Falha proposital no payment → pedido **CANCELLED** + carrinho preservado (saga compensa).
-- [ ] Retry/backoff em UNAVAILABLE (payment down) → CANCELLED; recuperação → checkout OK.
-- [ ] Idempotência: 1 payment por pedido, `idempotency_key` única, sem duplicatas (assert DB).
-- [ ] Auth: 401 sem token, 403 role insuficiente, 200 ADMIN, 401 token inválido.
-- [ ] **Limpeza:** `cleanup.sh <runId>` remove todos os dados criados (users/products/carts/orders/payments/notifications) sem tocar o seed; idempotente entre execuções.
-- [ ] Harness reverte estado (failure-rate, payment replicas, port-forward).
+- [x] `e2e/` roda com `npx playwright test` contra o cluster kind (gateway 8088 via port-forward) e **passa**.
+- [x] Fluxo completo: registrar → carrinho → checkout → pagamento → **notificação** (happy path, CONFIRMED + `order.confirmed` persistido).
+- [x] Falha proposital no payment → pedido **CANCELLED** + carrinho preservado (saga compensa).
+- [x] Retry/backoff em UNAVAILABLE (payment down) → CANCELLED; recuperação → checkout OK.
+- [x] Idempotência: 1 payment por pedido, `idempotency_key` única, sem duplicatas (assert DB).
+- [x] Auth: 401 sem token, 403 role insuficiente, 200 ADMIN, 401 token inválido.
+- [x] **Limpeza:** `cleanup.sh <runId>` remove todos os dados criados (users/products/carts/orders/payments/notifications) sem tocar o seed; idempotente entre execuções.
+- [x] Harness reverte estado (failure-rate, payment replicas, port-forward).
 
 ## Referências
 

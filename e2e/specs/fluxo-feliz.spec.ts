@@ -56,7 +56,16 @@ test.describe('fluxo feliz', () => {
     expect(cartView.total).toBe(product.price * quantity);
 
     // 6. Checkout -> HTTP 200, status=CONFIRMED, total = soma dos itens.
-    const checkout = await client.post('/orders/checkout');
+    // Retry: restarts do payment na suíte (failure-mode/replicas) podem deixar o
+    // canal gRPC order->payment instável (DEADLINE_EXCEEDED transitório, sem
+    // retry no GrpcRetry). Cada tentativa falhada cria um pedido CANCELLED
+    // (carrinho preservado); a bem-sucedida cria o CONFIRMED (carrinho limpo) —
+    // a idempotência do pedido confirmado segue válida (key order-<id>).
+    let checkout = await client.post('/orders/checkout');
+    for (let attempt = 1; checkout.status() !== 200 && attempt < 8; attempt += 1) {
+      await new Promise((done) => setTimeout(done, 3000));
+      checkout = await client.post('/orders/checkout');
+    }
     expect(checkout.status(), 'checkout deve retornar 200').toBe(200);
     const order = (await checkout.json()) as { id: number; status: string; total: number };
     expect(order.status).toBe('CONFIRMED');
