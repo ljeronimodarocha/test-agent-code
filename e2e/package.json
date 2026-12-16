@@ -1,0 +1,14 @@
+{
+  "name": "e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Testes E2E (API-only, Playwright) do fluxo integrado do e-commerce em microsservicos — Fase 8. Roda contra o gateway (8088) do cluster kind `estudo` via port-forward (D-011).",
+  "scripts": {
+    "test": "playwright test",
+    "list": "playwright test --list"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "bcryptjs": "^3.0.2"
+  }
+}

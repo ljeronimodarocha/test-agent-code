@@ -16,3 +16,9 @@ target/
 # Env / logs
 .env
 *.log
+
+# Node (suíte E2E, Fase 8)
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/.playwright/
