@@ -1,4 +1,4 @@
-package com.estudo.monolith.domain;
+package com.estudo.payment.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 
-/** Cobranca simulada do payment. Tabela: payments. */
+/** Cobranca. Tabela: payments. idempotency_key unica (ADR-007 / D-003 opcao (a)). */
 @Entity
 @Table(name = "payments")
 public class Payment {
@@ -25,15 +25,19 @@ public class Payment {
     private BigDecimal amount;
 
     @Column(nullable = false)
-    private String status;
+    private String status; // APPROVED | FAILED | REFUNDED
+
+    @Column(name = "idempotency_key", nullable = false, unique = true)
+    private String idempotencyKey;
 
     public Payment() {
     }
 
-    public Payment(Long orderId, BigDecimal amount, String status) {
+    public Payment(Long orderId, BigDecimal amount, String status, String idempotencyKey) {
         this.orderId = orderId;
         this.amount = amount;
         this.status = status;
+        this.idempotencyKey = idempotencyKey;
     }
 
     public Long getId() {
@@ -50,5 +54,13 @@ public class Payment {
 
     public String getStatus() {
         return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 }

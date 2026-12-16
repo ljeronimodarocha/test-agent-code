@@ -38,7 +38,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Unicidade no banco (`payments.idempotency_key` UNIQUE) — simples e durável.
 - (b) Cache Redis com TTL — mais rápido, mas perde em restart.
 
-**Status:** Aberto. Tendência: (a) para o estudo; discutir antes da Fase 3/5.
+**Status:** Resolvido — opção (a) implementada na Fase 3 / Task 03: `payments.idempotency_key` UNIQUE no banco do payment-service (simples e durável); retry com a mesma key devolve a cobrança existente (`deduplicated=true`). Cache Redis (opção (b)) fica para endurecimento futuro se necessário.
 
 ---
 

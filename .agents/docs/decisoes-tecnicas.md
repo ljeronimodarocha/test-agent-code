@@ -70,3 +70,10 @@ Formato: **status → contexto → decisão → consequências**.
 - **Contexto:** Foco no padrão de eventos, não em provider de e-mail real.
 - **Decisão:** Notificações simuladas (log/console), com DLQ e retry/backoff.
 - **Consequências:** `notification-service` consome eventos; clarificar se persiste em `notifications`.
+
+## ADR-010 — Pastas de apoio à IA agrupadas em `.agents/`
+
+- **Status:** Aceita (ver D-009)
+- **Contexto:** Organizar as pastas que auxiliam o desenvolvimento guiado por IA sem misturar "config de ferramenta" (convencional com prefixo `.`) com "conteúdo", mantendo a raiz limpa.
+- **Decisão:** Agrupar `docs/` e `plans/` sob `.agents/` (`.agents/docs/`, `.agents/plans/`). `.agents/` passa a ser a **pasta padrão** de arquivos que um agente cria para auxiliar o desenvolvimento guiado por IA (regra 8 do `AGENTS.md`); a raiz fica reservada só aos documentos-mestre (`AGENTS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`).
+- **Consequências:** Referências atualizadas em todos os `.md`; histórico preservado via `git mv`; discoverability mantida pelo mapa do `AGENTS.md`. Evita o prefixo `.` por pasta, que feria a semântica de "config de ferramenta" e é omitido por default em várias ferramentas/agents.

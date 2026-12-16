@@ -18,10 +18,10 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Pedidos do monolito apos a extracao (Fase 3 / Task 02): pedidos vivem no
- * order-service (gRPC). O checkout transitional ainda cobra localmente
- * (payment-service sai na task 03) e notifica localmente (task 05); a saga
- * orquestrada no order-service chega na task 04.
+ * Pedidos do monolito apos a extracao (Fase 3 / Tasks 02-03): pedidos vivem no
+ * order-service e a cobranca no payment-service (ambos via gRPC). O checkout
+ * transitional ainda notifica localmente (task 05); a saga orquestrada no
+ * order-service chega na task 04.
  */
 @Service
 public class OrderService {
@@ -49,8 +49,9 @@ public class OrderService {
 
     /**
      * Checkout transitional: carrinho via cart-service (gRPC) -> CreateOrder
-     * (pending + order.created no RabbitMQ) -> cobranca local -> ConfirmOrder
-     * (order.confirmed) -> notificacao local -> limpa o carrinho (gRPC).
+     * (pending + order.created no RabbitMQ) -> cobranca no payment-service
+     * (gRPC, idempotencia) -> ConfirmOrder (order.confirmed) -> notificacao
+     * local -> limpa o carrinho (gRPC).
      */
     public OrderView checkout(long userId) {
         var cart = cartService.get(userId);
@@ -66,8 +67,13 @@ public class OrderService {
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
                 .createOrder(create.build()).getOrder()));
 
-        paymentService.charge(order.id(), order.total());
-
+        var charge = paymentService.charge(order.id(), order.total());
+        if (!"APPROVED".equals(charge.status())) {
+            // Gateway simulado falhou: pedido permanece PENDING (compensacao/cancel
+            // entra na saga da task 04). Idempotency key permite retry sem duplicar.
+            throw new IllegalStateException("pagamento falhou (" + charge.status()
+                    + "): pedido " + order.id() + " permanece pendente");
+        }
         long orderId = order.id();
         order = toView(call(() -> orderStub
                 .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
