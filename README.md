@@ -8,8 +8,8 @@ Mono-repo de estudo em **Java 21 + Spring Boot 3**, com comunicação síncrona 
 |---|---|
 | [`ROADMAP.md`](ROADMAP.md) | Plano mestre (fonte da verdade das decisões) |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Arquitetura-alvo (serviços, comunicação, infra) |
-| [`docs/`](docs/) | Documentação, discussões e decisões técnicas (ADRs) |
-| [`plans/`](plans/) | Planos por fase, cada um com pasta `tasks/` |
+| [`.agents/docs/`](.agents/docs/) | Documentação, discussões e decisões técnicas (ADRs) |
+| [`.agents/plans/`](.agents/plans/) | Planos por fase, cada um com pasta `tasks/` |
 
 ## Build
 

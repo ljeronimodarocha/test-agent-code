@@ -1,6 +1,6 @@
 # Arquitetura do Projeto — E-commerce em Microsserviços
 
-> Documento de referência da **arquitetura-alvo** do estudo. Fonte: `ROADMAP.md` (seções 2 e 4). Qualquer mudança aqui deve estar consistente com o plano mestre e com os ADRs em `docs/decisoes-tecnicas.md`.
+> Documento de referência da **arquitetura-alvo** do estudo. Fonte: `ROADMAP.md` (seções 2 e 4). Qualquer mudança aqui deve estar consistente com o plano mestre e com os ADRs em `.agents/docs/decisoes-tecnicas.md`.
 
 ## 1. Visão geral
 
@@ -66,7 +66,7 @@ Extras didáticos por serviço:
 - Contratos `.proto` **por serviço** (ex.: `auth.proto`, `catalog.proto`, `order.proto`...).
 - `grpc-java` + `net.devh:grpc-server-spring-boot-starter` para expor gRPC no Spring Boot.
 - Aprender na prática: **deadlines, retry policy, propagação de metadata (JWT), interceptors de logging/autenticação**.
-- **Mono-repo vs multi-repo:** começar mono-repo com um módulo Maven/Gradle por serviço (estudo de build por serviço). Ver `docs/decisoes-tecnicas.md` (ADR-008).
+- **Mono-repo vs multi-repo:** começar mono-repo com um módulo Maven/Gradle por serviço (estudo de build por serviço). Ver `.agents/docs/decisoes-tecnicas.md` (ADR-008).
 
 ## 7. Critérios de sucesso da arquitetura
 

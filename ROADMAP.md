@@ -100,6 +100,7 @@ Regras de ouro do estudo:
 - Fase 4 — Gateway + segurança (3 dias): Spring Cloud Gateway valida JWT e roteia; metadata gRPC com token; cart/order exigem auth.
 - Fase 5 — Endurecimento (1 semana): health checks, retries com backoff, idempotência no payment, testes de contrato, load test no catalog (k6/ghz).
 - Fase 6 — Produção-like (opcional, 1–2 semanas): Kubernetes, CI/CD por serviço, Prometheus/Grafana + tracing (OpenTelemetry).
+- Fase 7 — Refatoramento do jwt-lab (1 dia): reorganizar o módulo da Fase 0 priorizando organização, legibilidade e performance (ver `.agents/plans/fase-7-refatoramento-jwt-lab/`).
 
 ## 6. Ordem de implementação
 1. auth-service (base do JWT)

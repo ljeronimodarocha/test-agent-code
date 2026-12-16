@@ -34,5 +34,6 @@
     <module>gateway</module>
     <module>grpc-lab</module>
     <module>jwt-lab</module>
+    <module>rabbitmq-lab</module>
   </modules>
 </project>
