@@ -218,6 +218,19 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-017 — Fluxo de trabalho: branch por fase + MR
+
+**Contexto:** O repo foi publicado no GitHub (`git@github.com:ljeronimodarocha/test-agent-code.git`). Como versionar as implementações das fases (features)?
+
+**Opções:**
+- (a) Commit direto na `master` — simples, mas sem isolamento nem revisão.
+- (b) Branch por fase (`feature/<fase>-<slug>`) + MR ao final — isola a fase, `master` estável, um MR por fase.
+- (c) Branch por task + MR por task — mais granular, mais MRs.
+
+**Status:** Fechado como **(b)** — branch por fase + MR. Motivo: granularidade da fase (unidade dos planos) com simplicidade (um MR por fase). Nome kebab-case, minúsculas, sem acentos (regra 6). Codificado na regra 9 do `AGENTS.md` + ADR-011. Reabrir só com novo ADR.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

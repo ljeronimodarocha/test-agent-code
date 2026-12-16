@@ -123,3 +123,4 @@ Regras de ouro do estudo:
 - Banco: Postgres por serviço (1 container cada) + Flyway.
 - Broker: RabbitMQ (Spring AMQP).
 - Notificações: simuladas (log/console), com DLQ e retry/backoff.
+- Fluxo de trabalho: branch `feature/<fase>-<slug>` por fase + MR para `master` (ver ADR-011 / D-017).

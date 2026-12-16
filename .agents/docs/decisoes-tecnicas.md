@@ -77,3 +77,10 @@ Formato: **status → contexto → decisão → consequências**.
 - **Contexto:** Organizar as pastas que auxiliam o desenvolvimento guiado por IA sem misturar "config de ferramenta" (convencional com prefixo `.`) com "conteúdo", mantendo a raiz limpa.
 - **Decisão:** Agrupar `docs/` e `plans/` sob `.agents/` (`.agents/docs/`, `.agents/plans/`). `.agents/` passa a ser a **pasta padrão** de arquivos que um agente cria para auxiliar o desenvolvimento guiado por IA (regra 8 do `AGENTS.md`); a raiz fica reservada só aos documentos-mestre (`AGENTS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`).
 - **Consequências:** Referências atualizadas em todos os `.md`; histórico preservado via `git mv`; discoverability mantida pelo mapa do `AGENTS.md`. Evita o prefixo `.` por pasta, que feria a semântica de "config de ferramenta" e é omitido por default em várias ferramentas/agents.
+
+## ADR-011 — Fluxo de trabalho: branch por fase + MR
+
+- **Status:** Aceita (ver D-017)
+- **Contexto:** O repo foi publicado no GitHub. As implementações das fases (features emergentes dos planos) precisam de um fluxo de versionamento com isolamento, revisão e integração controlada.
+- **Decisão:** Ao iniciar a implementação de uma fase (plano pronto), criar a branch `feature/<fase>-<slug>` (kebab-case, minúsculas, sem acentos) declarada no plano da fase; todas as alterações da fase acontecem nessa branch; ao final, commit + push + MR para `master`.
+- **Consequências:** `master` permanece estável durante a implementação; o MR revisa a fase completa. Codificado na regra 9 do `AGENTS.md`.

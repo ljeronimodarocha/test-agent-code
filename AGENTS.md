@@ -119,6 +119,7 @@ test-agent-code/
 6. **Idioma:** português (pt-BR). Nomes de arquivos/pastas: kebab-case, minúsculas, sem acentos.
 7. **Escopo:** as tasks só cobrem o que está nos planos; não implemente "extras" sem registrar em `discussoes.md`.
 8. **Pasta padrão para arquivos de auxílio à IA:** todo arquivo que um agente criar para auxiliar o desenvolvimento guiado por IA (rascunhos, notas de trabalho, checklists de acompanhamento, artefatos gerados, etc.) deve viver em `.agents/`. Não espalhe arquivos avulsos na raiz; a raiz fica só para os documentos-mestre (`AGENTS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`).
+9. **Branch por fase + MR:** ao iniciar a implementação de uma fase (plano pronto), criar a branch `feature/<fase>-<slug>` — kebab-case, minúsculas, sem acentos (regra 6) — declarada no plano da fase. Todas as alterações da fase acontecem nessa branch; ao final, commit, push e abrir um MR para `master`. A `master` não recebe alterações diretas durante a implementação da fase.
 
 ## 5. Convenção de arquivo de task
 
