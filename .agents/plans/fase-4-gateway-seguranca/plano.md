@@ -20,13 +20,13 @@ Colocar um **API Gateway** (Spring Cloud Gateway) na borda: REST externo → gRP
 |---|---|---|---|
 | 01 | [Gateway REST→gRPC](tasks/01-gateway-rest-para-grpc.md) | Fase 3 | concluída |
 | 02 | [Propagação de JWT](tasks/02-jwt-propagacao-metadata.md) | 01 | concluída |
-| 03 | [Autorização por rotas](tasks/03-autorizacao-por-rotas.md) | 01, 02 | pendente |
+| 03 | [Autorização por rotas](tasks/03-autorizacao-por-rotas.md) | 01, 02 | concluída |
 
 ## Critérios de sucesso da fase
 
 - [x] Gateway roteia REST externo para gRPC interno nos serviços.
 - [x] JWT validado no gateway; token propagado nos metadados gRPC.
-- [ ] Cart e order exigem auth (sem token → 401).
+- [x] Cart e order exigem auth (sem token → 401).
 
 ## Referências
 

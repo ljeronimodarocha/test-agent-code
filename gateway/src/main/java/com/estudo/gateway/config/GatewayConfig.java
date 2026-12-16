@@ -14,8 +14,10 @@ import org.springframework.http.HttpMethod;
  * (por isso o URI da rota e apenas um placeholder "no-op").
  *
  * A superficie REST espelha o monolito (mesmos paths): /auth, /products,
- * /cart, /orders, /notifications. Rotas protegidas (cart/orders/notifications)
- * exigem Bearer token; a politicas de roles chegam na task 03.
+ * /cart, /orders, /notifications. As politicas por rota (Task 03) ficam em
+ * RoutePolicies e sao aplicadas pelo GrpcBridge: cart/orders/notifications
+ * exigem auth; escritas de produto exigem role ADMIN; leituras publicas
+ * seguem abertas.
  */
 @Configuration
 public class GatewayConfig {
@@ -28,7 +30,7 @@ public class GatewayConfig {
                         .filters(spec -> spec.filter(bridge.bridge("auth-register"))).uri("no-op://gateway"))
                 .route("auth-login", r -> r.path("/auth/login").and().method(HttpMethod.POST)
                         .filters(spec -> spec.filter(bridge.bridge("auth-login"))).uri("no-op://gateway"))
-                // catalog (publico nesta task; roles na task 03)
+                // catalog: leituras publicas; escritas exigem ADMIN (Task 03)
                 .route("products-list", r -> r.path("/products").and().method(HttpMethod.GET)
                         .filters(spec -> spec.filter(bridge.bridge("products-list"))).uri("no-op://gateway"))
                 .route("products-create", r -> r.path("/products").and().method(HttpMethod.POST)

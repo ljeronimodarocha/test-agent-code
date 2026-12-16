@@ -1,10 +1,14 @@
 package com.estudo.gateway.bridge;
 
 import com.estudo.gateway.adapter.RestGrpcAdapter;
+import com.estudo.gateway.security.ForbiddenException;
+import com.estudo.gateway.security.RoutePolicies;
+import com.estudo.gateway.security.RoutePolicy;
 import com.estudo.gateway.security.TokenService;
 import com.estudo.gateway.security.UnauthorizedException;
 import com.estudo.gateway.support.RestSupport;
 import io.grpc.StatusRuntimeException;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.http.HttpHeaders;
@@ -29,6 +33,10 @@ import java.util.function.Function;
  * (assinatura + expiracao); token ausente/invalido em rota protegida vira
  * 401. O token validado eh propagado nos metadados gRPC pelos adapters
  * (BearerCredentials).
+ *
+ * Fase 4 / Task 03 (autorizacao por rotas): a politica de cada rota
+ * (RoutePolicies) eh aplicada aqui no centro — AUTHENTICATED exige token
+ * (401 sem ele), ADMIN exige role ADMIN no token (403 se insuficiente).
  */
 @Component
 public class GrpcBridge {
@@ -36,10 +44,13 @@ public class GrpcBridge {
     private final Map<String, Function<ServerWebExchange, Mono<Void>>> registry;
     private final RestSupport support;
     private final TokenService tokenService;
+    private final RoutePolicies policies;
 
-    public GrpcBridge(List<RestGrpcAdapter> adapters, RestSupport support, TokenService tokenService) {
+    public GrpcBridge(List<RestGrpcAdapter> adapters, RestSupport support, TokenService tokenService,
+                      RoutePolicies policies) {
         this.support = support;
         this.tokenService = tokenService;
+        this.policies = policies;
         Map<String, Function<ServerWebExchange, Mono<Void>>> map = new HashMap<>();
         for (RestGrpcAdapter adapter : adapters) {
             map.putAll(adapter.handlers());
@@ -56,7 +67,8 @@ public class GrpcBridge {
         // fromCallable + flatMap: captura tambem excessoes sincronas lancadas
         // pelo handler (ex.: UnauthorizedException em userId()) antes do Mono.
         return (exchange, chain) -> Mono.fromCallable(() -> {
-            validateBearer(exchange);
+            Claims claims = validateBearer(exchange);
+            enforcePolicy(routeName, claims);
             return handler.apply(exchange);
         })
                 .flatMap(mono -> mono)
@@ -66,27 +78,48 @@ public class GrpcBridge {
     /**
      * Valida o JWT antes de rotear (Task 02 / ADR-005): se o request carrega
      * um header Authorization, ele precisa ser um Bearer valido
-     * (assinatura + expiracao). Sem header a chamada segue anonima — a
-     * exigencia por rota (cart/order) eh feita nos adapters (userId).
+     * (assinatura + expiracao). Sem header devolve null — a exigencia por
+     * rota (Task 03) e decidida em enforcePolicy.
      */
-    private void validateBearer(ServerWebExchange exchange) {
+    private Claims validateBearer(ServerWebExchange exchange) {
         String header = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (header == null || header.isBlank()) {
-            return;
+            return null;
         }
         if (!header.startsWith("Bearer ")) {
             throw new UnauthorizedException("Authorization deve ser Bearer");
         }
         try {
-            tokenService.verify(header.substring(7));
+            return tokenService.verify(header.substring(7));
         } catch (JwtException e) {
             throw new UnauthorizedException("token invalido ou expirado");
+        }
+    }
+
+    /**
+     * Autorizacao por rota (Task 03): PUBLIC segue sem exigencias (token
+     * invalido ja foi rejeitado acima); AUTHENTICATED exige token; ADMIN exige
+     * role ADMIN (claim 'role' emitido pelo auth-service).
+     */
+    private void enforcePolicy(String routeName, Claims claims) {
+        RoutePolicy policy = policies.of(routeName);
+        if (policy == RoutePolicy.PUBLIC) {
+            return;
+        }
+        if (claims == null) {
+            throw new UnauthorizedException("Authorization Bearer obrigatorio");
+        }
+        if (policy == RoutePolicy.ADMIN && !"ADMIN".equals(claims.get("role", String.class))) {
+            throw new ForbiddenException("role ADMIN necessario para esta rota");
         }
     }
 
     private HttpStatus statusOf(Throwable error) {
         if (error instanceof UnauthorizedException) {
             return HttpStatus.UNAUTHORIZED;
+        }
+        if (error instanceof ForbiddenException) {
+            return HttpStatus.FORBIDDEN;
         }
         if (error instanceof IllegalArgumentException) {
             return HttpStatus.BAD_REQUEST;
