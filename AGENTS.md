@@ -29,6 +29,7 @@ O repositório é **documentação-first**: o código emerge das tasks dos plano
 | `.agents/plans/<fase>/plano.md` | Escopo, entregáveis e critérios de sucesso da fase | Antes de implementar a fase |
 | `.agents/plans/<fase>/tasks/*.md` | Unidades executáveis com checklist | Uma task por vez |
 | `e2e/` | Testes E2E com Playwright (Fase 8) — suíte API-only contra o gateway | Antes de rodar/estender os testes E2E |
+| `ui/` | UI front-end (Fase 9) — SPA React+Vite+TS (área cliente + área admin) | Antes de rodar/estender a UI |
 
 ## 3. Estrutura de pastas
 
@@ -98,15 +99,24 @@ test-agent-code/
         │       ├── 02-legibilidade-cenarios.md
         │       ├── 03-performance-validacao.md
         │       └── 04-testes-junit.md
-        └── fase-8-e2e-playwright/
+        ├── fase-8-e2e-playwright/
+        │   ├── plano.md
+        │   └── tasks/
+        │       ├── 01-scaffold-e2e.md
+        │       ├── 02-harness-stack.md
+        │       ├── 03-cleanup-dados.md
+        │       ├── 04-e2e-fluxo-feliz.md
+        │       ├── 05-e2e-falha-e-idempotencia.md
+        │       └── 06-e2e-auth-autorizacao.md
+        └── fase-9-ui-front-end/
             ├── plano.md
             └── tasks/
-                ├── 01-scaffold-e2e.md
-                ├── 02-harness-stack.md
-                ├── 03-cleanup-dados.md
-                ├── 04-e2e-fluxo-feliz.md
-                ├── 05-e2e-falha-e-idempotencia.md
-                └── 06-e2e-auth-autorizacao.md
+                ├── 01-extensoes-backend.md
+                ├── 02-scaffold-ui.md
+                ├── 03-area-cliente.md
+                ├── 04-area-admin.md
+                ├── 05-container-k8s.md
+                └── 06-e2e-browser.md
 ```
 
 ## 4. Regras de trabalho (para agentes)

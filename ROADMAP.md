@@ -101,6 +101,8 @@ Regras de ouro do estudo:
 - Fase 5 — Endurecimento (1 semana): health checks, retries com backoff, idempotência no payment, testes de contrato, load test no catalog (k6/ghz).
 - Fase 6 — Produção-like (opcional, 1–2 semanas): Kubernetes, CI/CD por serviço, Prometheus/Grafana + tracing (OpenTelemetry).
 - Fase 7 — Refatoramento do jwt-lab (1 dia): reorganizar o módulo da Fase 0 priorizando organização, legibilidade e performance (ver `.agents/plans/fase-7-refatoramento-jwt-lab/`).
+- Fase 8 — Testes E2E com Playwright (concluída): suíte API-only contra o gateway (ver `.agents/plans/fase-8-e2e-playwright/`).
+- Fase 9 — UI Front-end (4–5 dias): SPA React+Vite+TS em `ui/` com área de cliente (catálogo, carrinho, checkout, pedidos, notificações) e área admin (produtos, usuários, pedidos, pagamentos); extensões no gateway (rotas admin + `/auth/refresh`); container nginx + k8s; browser E2E com Playwright (ver `.agents/plans/fase-9-ui-front-end/`).
 
 ## 6. Ordem de implementação
 1. auth-service (base do JWT)

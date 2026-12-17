@@ -231,6 +231,70 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-018 — Stack do front-end da UI (Fase 9)
+
+**Contexto:** A Fase 9 cria uma UI (front-end) para o e-commerce em microsserviços. O estudo é 100% Java backend; a stack do front-end precisava ser decidida.
+
+**Opções:**
+- (a) React + Vite + TypeScript — padrão de mercado, SPA simples, bom ecossistema para testes browser.
+- (b) Vue 3 + Vite — alternativa equivalente.
+- (c) JavaScript puro sem build (nginx estático) — mais simples, harder de escalar.
+- (d) Next.js — SSR/full-stack, pesado para uma SPA que consome gateway REST.
+
+**Status:** Fechado como **(a)** — React + Vite + TypeScript (SPA) em `ui/`. Motivo: padrão de mercado e melhor suporte aos testes browser E2E da fase. ADR-012.
+
+---
+
+## D-019 — Escopo da área admin (Fase 9)
+
+**Contexto:** "Administra tudo que já existe" — além do CRUD de produtos (já exposto), não há endpoints de usuários, todos os pedidos nem pagamentos na borda REST.
+
+**Opções:**
+- (a) Só endpoints existentes — admin gerencia apenas produtos; sem mudança no backend.
+- (b) Estender o gateway com rotas admin (`/admin/users`, `/admin/orders`, `/admin/payments`) + novos RPCs (`ListUsers`, `ListAllOrders`, `ListPayments`).
+- (c) Parcial — só algumas rotas (ex.: usuários + pedidos), pagamentos fora.
+
+**Status:** Fechado como **(b)** — estende o gateway com as 3 rotas admin + RPCs novos. Motivo: admin gerencia tudo de verdade (usuários, pedidos, pagamentos), não só produtos. ADR-013.
+
+---
+
+## D-020 — Sessão/JWT da UI: refresh no gateway vs redirect no 401 (Fase 9)
+
+**Contexto:** Access expira em 1h; refresh em 24h. O RPC `Refresh` existe no auth-service mas o gateway não expõe refresh na borda.
+
+**Opções:**
+- (a) Adicionar `POST /auth/refresh` ao gateway (chama o RPC `Refresh` existente); UI renova automaticamente antes de expirar.
+- (b) Sem mudança no backend; UI redireciona ao login quando o access expira (401).
+
+**Status:** Fechado como **(a)** — `/auth/refresh` no gateway + auto-refresh na UI (single-flight). Motivo: experiência de sessão contínua; a mudança é pequena (RPC já existe). ADR-013.
+
+---
+
+## D-021 — Runtime da UI (Fase 9)
+
+**Contexto:** Como a UI será executada/implantada.
+
+**Opções:**
+- (a) Dev server (Vite) com proxy ao gateway — simples, só dev.
+- (b) Container (nginx) + manifest k8s no cluster — produção-like, como as outras fases.
+- (c) Ambos.
+
+**Status:** Fechado como **(b)** — container nginx + `k8s/ui.yaml` no cluster kind; o dev server do Vite (proxy para 8088) permanece como ferramenta de desenvolvimento. Motivo: mesmo padrão das Fases 2–6 (deployável por serviço). ADR-014.
+
+---
+
+## D-022 — Browser E2E com Playwright (Fase 9) — reabre D-011
+
+**Contexto:** D-011 escolheu API-only (sem browser) porque não havia UI. Com a UI da Fase 9, browser E2E passa a ser possível.
+
+**Opções:**
+- (a) Browser E2E (Playwright chromium) cobrindo login → fluxo cliente → admin; reabre D-011 com novo ADR.
+- (b) Manter API-only; UI validada manualmente nesta fase; browser fica para fase futura.
+
+**Status:** Fechado como **(a)** — browser E2E na suíte `e2e/` (reusa harness + seed). Motivo: a UI existe e merece cobertura de browser. ADR-015.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?
