@@ -173,6 +173,23 @@ body {
   white-space: nowrap;
 }
 
+.product-form {
+  background: white;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

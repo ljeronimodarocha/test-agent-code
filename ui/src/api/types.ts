@@ -46,3 +46,17 @@ export interface NotificationRecord {
   status: string;
   sentAt: string;
 }
+
+export interface UserRecord {
+  id: number;
+  email: string;
+  role: string;
+}
+
+export interface PaymentRecord {
+  id: number;
+  orderId: number;
+  amount: number;
+  status: string;
+  idempotencyKey: string;
+}
