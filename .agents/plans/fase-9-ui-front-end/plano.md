@@ -101,7 +101,7 @@ Rotas/páginas:
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [Extensões do backend (rotas admin + refresh)](tasks/01-extensoes-backend.md) | — | concluída |
-| 02 | [Scaffold da UI (React+Vite+TS, auth, routing)](tasks/02-scaffold-ui.md) | 01 | pendente |
+| 02 | [Scaffold da UI (React+Vite+TS, auth, routing)](tasks/02-scaffold-ui.md) | 01 | concluída |
 | 03 | [Área cliente](tasks/03-area-cliente.md) | 02 | pendente |
 | 04 | [Área admin](tasks/04-area-admin.md) | 01, 03 | pendente |
 | 05 | [Container + k8s](tasks/05-container-k8s.md) | 02, 03, 04 | pendente |
