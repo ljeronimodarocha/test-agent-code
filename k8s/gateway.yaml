@@ -1,6 +1,8 @@
 # gateway (Fase 6 / Kubernetes). Unica borda REST. Deploy isolado: so afeta o gateway.
-# Overrides: secret JWT + hosts gRPC dos servicos (auth/catalog/cart/order/notification)
-# apontando para os Services do cluster. O payment (9094) e chamado pelo order, nao pelo gateway.
+# Overrides: secret JWT + hosts gRPC dos servicos (auth/catalog/cart/order/payment/notification)
+# apontando para os Services do cluster. Ate a Fase 9 o payment (9094) era chamado
+# pelo order (saga); a partir da Fase 9 o gateway tambem fala com payment
+# (ListPayments para a area admin).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,6 +29,7 @@ spec:
             - {name: GRPC_SERVICE_CATALOG_HOST, value: "catalog"}
             - {name: GRPC_SERVICE_CART_HOST, value: "cart"}
             - {name: GRPC_SERVICE_ORDER_HOST, value: "order"}
+            - {name: GRPC_SERVICE_PAYMENT_HOST, value: "payment"}
             - {name: GRPC_SERVICE_NOTIFICATION_HOST, value: "notification"}
             - {name: OTLP_TRACING_ENDPOINT, value: "http://jaeger:4318/v1/traces"}
             - {name: JAVA_TOOL_OPTIONS, value: "-XX:MaxRAMPercentage=50"}

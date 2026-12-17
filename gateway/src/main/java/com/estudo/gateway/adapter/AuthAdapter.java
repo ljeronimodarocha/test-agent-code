@@ -1,6 +1,7 @@
 package com.estudo.gateway.adapter;
 
 import com.estudo.auth.grpc.AuthProto.LoginRequest;
+import com.estudo.auth.grpc.AuthProto.RefreshRequest;
 import com.estudo.auth.grpc.AuthProto.RegisterRequest;
 import com.estudo.auth.grpc.AuthServiceGrpc;
 import com.estudo.gateway.config.GrpcClientConfig;
@@ -39,7 +40,9 @@ public class AuthAdapter extends AbstractRestAdapter {
     public Map<String, Function<ServerWebExchange, Mono<Void>>> handlers() {
         return Map.of(
                 "auth-register", this::register,
-                "auth-login", this::login);
+                "auth-login", this::login,
+                "auth-refresh", this::refresh,
+                "admin-users", this::listUsers);
     }
 
     private Mono<Void> register(ServerWebExchange exchange) {
@@ -72,6 +75,42 @@ public class AuthAdapter extends AbstractRestAdapter {
                                     response.getRole(), response.getAccessToken(),
                                     response.getRefreshToken())));
         });
+    }
+
+    /** POST /auth/refresh (Fase 9 / task 01): refresh_token do corpo -> novos tokens. */
+    private Mono<Void> refresh(ServerWebExchange exchange) {
+        return support.jsonBody(exchange).flatMap(body -> {
+            String refreshToken = requiredText(body, "refresh_token");
+            return grpcCall(() -> propagate(authStub
+                    .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
+                    .refresh(RefreshRequest.newBuilder().setRefreshToken(refreshToken).build()))
+                    .subscribeOn(Schedulers.boundedElastic())
+                    .flatMap(response -> support.writeJson(exchange, HttpStatus.OK,
+                            tokens(response.getAccessToken(), response.getRefreshToken())));
+        });
+    }
+
+    /** GET /admin/users (Fase 9 / task 01): ListUsers -> usuarios (id, email, role). */
+    private Mono<Void> listUsers(ServerWebExchange exchange) {
+        return grpcCall(() -> propagate(authStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
+                .listUsers(com.estudo.auth.grpc.AuthProto.ListUsersRequest.newBuilder().build()))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(response -> support.writeJson(exchange, HttpStatus.OK,
+                        response.getUsersList().stream().map(u -> {
+                            Map<String, Object> view = new LinkedHashMap<>();
+                            view.put("id", u.getId());
+                            view.put("email", u.getEmail());
+                            view.put("role", u.getRole());
+                            return view;
+                        }).toList()));
+    }
+
+    private Map<String, Object> tokens(String accessToken, String refreshToken) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("accessToken", accessToken);
+        map.put("refreshToken", refreshToken);
+        return map;
     }
 
     private Map<String, Object> authResult(long userId, String email, String role,

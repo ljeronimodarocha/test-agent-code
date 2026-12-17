@@ -4,6 +4,8 @@ import com.estudo.payment.grpc.PaymentProto.ChargeRequest;
 import com.estudo.payment.grpc.PaymentProto.ChargeResponse;
 import com.estudo.payment.grpc.PaymentProto.GetPaymentRequest;
 import com.estudo.payment.grpc.PaymentProto.GetPaymentResponse;
+import com.estudo.payment.grpc.PaymentProto.ListPaymentsRequest;
+import com.estudo.payment.grpc.PaymentProto.ListPaymentsResponse;
 import com.estudo.payment.grpc.PaymentProto.Payment;
 import com.estudo.payment.grpc.PaymentProto.RefundRequest;
 import com.estudo.payment.grpc.PaymentProto.RefundResponse;
@@ -16,7 +18,7 @@ import net.devh.boot.grpc.server.service.GrpcService;
 
 import java.math.BigDecimal;
 
-/** Endpoint gRPC do payment-service (Charge/GetPayment/Refund). */
+/** Endpoint gRPC do payment-service (Charge/GetPayment/Refund/ListPayments). */
 @GrpcService
 public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBase {
 
@@ -64,6 +66,20 @@ public class PaymentGrpcService extends PaymentServiceGrpc.PaymentServiceImplBas
             observer.onError(Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (IllegalStateException e) {
             observer.onError(Status.FAILED_PRECONDITION.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            observer.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void listPayments(ListPaymentsRequest request, StreamObserver<ListPaymentsResponse> observer) {
+        try {
+            ListPaymentsResponse.Builder builder = ListPaymentsResponse.newBuilder();
+            for (com.estudo.payment.domain.Payment payment : paymentService.listAll()) {
+                builder.addPayments(toProto(payment));
+            }
+            observer.onNext(builder.build());
+            observer.onCompleted();
         } catch (Exception e) {
             observer.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }

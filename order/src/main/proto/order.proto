@@ -12,6 +12,7 @@ service OrderService {
   rpc CreateOrder (CreateOrderRequest) returns (CreateOrderResponse);
   rpc GetOrder (GetOrderRequest) returns (GetOrderResponse);
   rpc ListOrders (ListOrdersRequest) returns (ListOrdersResponse);
+  rpc ListAllOrders (ListAllOrdersRequest) returns (ListAllOrdersResponse); // Fase 9: area admin
   rpc ConfirmOrder (ConfirmOrderRequest) returns (ConfirmOrderResponse);
   rpc CancelOrder (CancelOrderRequest) returns (CancelOrderResponse);
 }
@@ -54,6 +55,13 @@ message ListOrdersRequest {
 }
 
 message ListOrdersResponse {
+  repeated Order orders = 1;
+}
+
+message ListAllOrdersRequest {
+}
+
+message ListAllOrdersResponse {
   repeated Order orders = 1;
 }
 

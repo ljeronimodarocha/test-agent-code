@@ -2,19 +2,22 @@ package com.estudo.auth.grpc;
 
 import com.estudo.auth.grpc.AuthProto.GetMeRequest;
 import com.estudo.auth.grpc.AuthProto.GetMeResponse;
+import com.estudo.auth.grpc.AuthProto.ListUsersRequest;
+import com.estudo.auth.grpc.AuthProto.ListUsersResponse;
 import com.estudo.auth.grpc.AuthProto.LoginRequest;
 import com.estudo.auth.grpc.AuthProto.LoginResponse;
 import com.estudo.auth.grpc.AuthProto.RefreshRequest;
 import com.estudo.auth.grpc.AuthProto.RefreshResponse;
 import com.estudo.auth.grpc.AuthProto.RegisterRequest;
 import com.estudo.auth.grpc.AuthProto.RegisterResponse;
+import com.estudo.auth.grpc.AuthProto.UserRecord;
 import com.estudo.auth.grpc.AuthServiceGrpc;
 import com.estudo.auth.service.AuthService;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import net.devh.boot.grpc.server.service.GrpcService;
 
-/** Endpoint gRPC do auth-service (Register/Login/Refresh/GetMe). */
+/** Endpoint gRPC do auth-service (Register/Login/Refresh/GetMe/ListUsers). */
 @GrpcService
 public class AuthGrpcService extends AuthServiceGrpc.AuthServiceImplBase {
 
@@ -88,6 +91,24 @@ public class AuthGrpcService extends AuthServiceGrpc.AuthServiceImplBase {
             observer.onCompleted();
         } catch (Exception e) {
             observer.onError(Status.UNAUTHENTICATED.withDescription("token invalido: " + e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void listUsers(ListUsersRequest request, StreamObserver<ListUsersResponse> observer) {
+        try {
+            ListUsersResponse.Builder builder = ListUsersResponse.newBuilder();
+            for (var user : authService.listUsers()) {
+                builder.addUsers(UserRecord.newBuilder()
+                        .setId(user.id())
+                        .setEmail(user.email())
+                        .setRole(user.role())
+                        .build());
+            }
+            observer.onNext(builder.build());
+            observer.onCompleted();
+        } catch (Exception e) {
+            observer.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }
     }
 }

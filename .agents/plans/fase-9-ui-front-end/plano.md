@@ -100,7 +100,7 @@ Rotas/páginas:
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Extensões do backend (rotas admin + refresh)](tasks/01-extensoes-backend.md) | — | pendente |
+| 01 | [Extensões do backend (rotas admin + refresh)](tasks/01-extensoes-backend.md) | — | concluída |
 | 02 | [Scaffold da UI (React+Vite+TS, auth, routing)](tasks/02-scaffold-ui.md) | 01 | pendente |
 | 03 | [Área cliente](tasks/03-area-cliente.md) | 02 | pendente |
 | 04 | [Área admin](tasks/04-area-admin.md) | 01, 03 | pendente |
@@ -109,8 +109,8 @@ Rotas/páginas:
 
 ## Critérios de sucesso da fase
 
-- [ ] Gateway expõe `/auth/refresh` + `/admin/users`, `/admin/orders`, `/admin/payments` (ADMIN; USER→403; sem token→401).
-- [ ] RPCs `ListUsers`/`ListAllOrders`/`ListPayments` funcionam ponta a ponta (gRPC + REST).
+- [x] Gateway expõe `/auth/refresh` + `/admin/users`, `/admin/orders`, `/admin/payments` (ADMIN; USER→403; sem token→401).
+- [x] RPCs `ListUsers`/`ListAllOrders`/`ListPayments` funcionam ponta a ponta (gRPC + REST).
 - [ ] A UI (`ui/`) builda e é servida por nginx no cluster; login (USER e ADMIN) funciona via proxy.
 - [ ] Área cliente: catálogo → carrinho → checkout → pedido CONFIRMED → notificação visível na UI.
 - [ ] Área admin: CRUD de produto refletido no catálogo; listagens de usuários/pedidos/pagamentos renderizam.
