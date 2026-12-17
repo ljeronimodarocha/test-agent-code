@@ -104,7 +104,7 @@ Rotas/páginas:
 | 02 | [Scaffold da UI (React+Vite+TS, auth, routing)](tasks/02-scaffold-ui.md) | 01 | concluída |
 | 03 | [Área cliente](tasks/03-area-cliente.md) | 02 | concluída |
 | 04 | [Área admin](tasks/04-area-admin.md) | 01, 03 | concluída |
-| 05 | [Container + k8s](tasks/05-container-k8s.md) | 02, 03, 04 | pendente |
+| 05 | [Container + k8s](tasks/05-container-k8s.md) | 02, 03, 04 | concluída |
 | 06 | [E2E browser](tasks/06-e2e-browser.md) | 05 | pendente |
 
 ## Critérios de sucesso da fase
