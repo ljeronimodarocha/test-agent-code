@@ -16,6 +16,7 @@ export function CartPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
+    setError(null);
     apiCall<Cart>("GET", "/cart")
       .then(setCart)
       .catch((err) => setError(err instanceof Error ? err.message : String(err)));

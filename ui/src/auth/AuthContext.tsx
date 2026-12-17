@@ -2,7 +2,6 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
   useState,
   type ReactNode
@@ -48,15 +47,13 @@ function userFromTokens(accessToken: string): AuthUser | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-
-  // Restaura a sessão do localStorage ao montar (tokens persistem entre reloads).
-  useEffect(() => {
+  // Inicialização lazy: restaura a sessão do localStorage ANTES da primeira
+  // render — guards (RequireAuth/RequireAdmin) avaliam a sessão correta mesmo
+  // em reload de rota protegida (sem flicker para /login).
+  const [user, setUser] = useState<AuthUser | null>(() => {
     const stored = getTokens();
-    if (stored) {
-      setUser(userFromTokens(stored.accessToken));
-    }
-  }, []);
+    return stored ? userFromTokens(stored.accessToken) : null;
+  });
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await apiCall<AuthResultPayload>("POST", "/auth/login", {

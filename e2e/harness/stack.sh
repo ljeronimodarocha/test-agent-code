@@ -2,10 +2,12 @@
 # Harness da stack de teste (Fase 8 / Task 02, D-011): sobe/verifica o cluster
 # kind `estudo`, seed do usuário ADMIN (D-012), port-forward do gateway 8088
 # e teardown (encerra o port-forward + restaura o estado determinístico).
+# Fase 9 / Task 06 (D-022): também sobe o port-forward da UI (svc/ui 18080→80)
+# para os specs browser.
 #
 # Uso:
-#   harness/stack.sh up [runId]    # verifica cluster, seed ADMIN, port-forward + health 200; cleanup baseline do runId (opcional)
-#   harness/stack.sh down [runId]  # cleanup do runId (opcional) + encerra o port-forward (PID) + restaura estado
+#   harness/stack.sh up [runId]    # verifica cluster, seed ADMIN, port-forwards (gateway+UI) + health 200; cleanup baseline do runId (opcional)
+#   harness/stack.sh down [runId]  # cleanup do runId (opcional) + encerra os port-forwards (PIDs) + restaura estado
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,7 +19,10 @@ NS="${E2E_K8S_NAMESPACE:-estudo}"
 KUBECTL="${KUBECTL_BIN:-kubectl}"
 PID_FILE="$HERE/.port-forward.pid"
 LOG_FILE="$HERE/.port-forward.log"
+UI_PID_FILE="$HERE/.ui-port-forward.pid"
+UI_LOG_FILE="$HERE/.ui-port-forward.log"
 GATEWAY_URL="http://localhost:8088"
+UI_URL="http://localhost:18080"
 
 # runId opcional (D-014): cleanup.sh roda antes (baseline) e depois (teardown)
 # da execução da suíte. Vazio = stack sem limpeza (manuseio manual).
@@ -28,10 +33,11 @@ RUN_ID="${2:-}"
 ADMIN_EMAIL="e2e-admin@estudo.com"
 ADMIN_PASSWORD="e2e-admin-password"
 
-# Os 15 deployments da stack (Fase 6): gateway + 6 serviços + 6 bancos + broker/cache.
+# Os 16 deployments da stack (Fase 6 + Fase 9): gateway + 6 serviços + 6 bancos
+# + broker/cache + UI (nginx).
 DEPLOYMENTS=(gateway auth catalog cart order payment notification \
   postgres-auth postgres-catalog postgres-cart postgres-order postgres-payment \
-  postgres-notification rabbitmq redis)
+  postgres-notification rabbitmq redis ui)
 
 require_cluster() {
   if ! kind get clusters 2>/dev/null | grep -qx "estudo"; then
@@ -85,14 +91,22 @@ seed_admin() {
 
 start_port_forward() {
   if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-    echo "port-forward já ativo (pid $(cat "$PID_FILE"))"
-    return 0
+    echo "port-forward gateway já ativo (pid $(cat "$PID_FILE"))"
+  else
+    # O gateway é ClusterIP -> port-forward obrigatório (D-011). Frágil: a health
+    # check abaixo confirma; em caso de queda, rode `stack.sh down` + `up`.
+    nohup "$KUBECTL" -n "$NS" port-forward svc/gateway 8088:8088 >"$LOG_FILE" 2>&1 &
+    echo $! > "$PID_FILE"
+    echo "port-forward gateway iniciado (pid $(cat "$PID_FILE"), log: $LOG_FILE)"
   fi
-  # O gateway é ClusterIP -> port-forward obrigatório (D-011). Frágil: a health
-  # check abaixo confirma; em caso de queda, rode `stack.sh down` + `up`.
-  nohup "$KUBECTL" -n "$NS" port-forward svc/gateway 8088:8088 >"$LOG_FILE" 2>&1 &
-  echo $! > "$PID_FILE"
-  echo "port-forward iniciado (pid $(cat "$PID_FILE"), log: $LOG_FILE)"
+  # Fase 9 / Task 06: port-forward da UI (specs browser, D-022).
+  if [ -f "$UI_PID_FILE" ] && kill -0 "$(cat "$UI_PID_FILE")" 2>/dev/null; then
+    echo "port-forward UI já ativo (pid $(cat "$UI_PID_FILE"))"
+  else
+    nohup "$KUBECTL" -n "$NS" port-forward svc/ui 18080:80 >"$UI_LOG_FILE" 2>&1 &
+    echo $! > "$UI_PID_FILE"
+    echo "port-forward UI iniciado (pid $(cat "$UI_PID_FILE"), log: $UI_LOG_FILE)"
+  fi
 }
 
 wait_health() {
@@ -101,11 +115,24 @@ wait_health() {
     code="$(curl -s -o /dev/null -w '%{http_code}' "${GATEWAY_URL}/actuator/health" 2>/dev/null || echo 000)"
     if [ "$code" = "200" ]; then
       echo "gateway health 200 (${GATEWAY_URL}/actuator/health)"
+      break
+    fi
+    sleep 1
+  done
+  if [ "$code" != "200" ]; then
+    echo "gateway health não respondeu 200 em 30s (último code=${code}) — veja $LOG_FILE" >&2
+    exit 1
+  fi
+  # Fase 9: UI responde (specs browser dependem dela).
+  for i in $(seq 1 30); do
+    code="$(curl -s -o /dev/null -w '%{http_code}' "${UI_URL}/" 2>/dev/null || echo 000)"
+    if [ "$code" = "200" ]; then
+      echo "UI 200 (${UI_URL}/)"
       return 0
     fi
     sleep 1
   done
-  echo "gateway health não respondeu 200 em 30s (último code=${code}) — veja $LOG_FILE" >&2
+  echo "UI não respondeu 200 em 30s (último code=${code}) — veja $UI_LOG_FILE" >&2
   exit 1
 }
 
@@ -129,11 +156,20 @@ down() {
     pid="$(cat "$PID_FILE")"
     if kill -0 "$pid" 2>/dev/null; then
       kill "$pid" 2>/dev/null || true
-      echo "port-forward encerrado (pid $pid)"
+      echo "port-forward gateway encerrado (pid $pid)"
     fi
     rm -f "$PID_FILE"
   else
-    echo "nenhum port-forward registrado"
+    echo "nenhum port-forward gateway registrado"
+  fi
+  if [ -f "$UI_PID_FILE" ]; then
+    local ui_pid
+    ui_pid="$(cat "$UI_PID_FILE")"
+    if kill -0 "$ui_pid" 2>/dev/null; then
+      kill "$ui_pid" 2>/dev/null || true
+      echo "port-forward UI encerrado (pid $ui_pid)"
+    fi
+    rm -f "$UI_PID_FILE"
   fi
   # Restaura o estado determinístico do cluster (teardown limpo):
   # failure-rate de volta ao default 0.3 e payment re-escalado (replicas=1).

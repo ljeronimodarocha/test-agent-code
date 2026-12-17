@@ -30,3 +30,7 @@ ui/dist/
 # Harness da stack (Fase 8 / Task 02)
 e2e/harness/.port-forward.pid
 e2e/harness/.port-forward.log
+
+# Port-forward da UI (Fase 9 / Task 06)
+e2e/harness/.ui-port-forward.pid
+e2e/harness/.ui-port-forward.log

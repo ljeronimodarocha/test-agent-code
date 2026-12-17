@@ -105,18 +105,18 @@ Rotas/páginas:
 | 03 | [Área cliente](tasks/03-area-cliente.md) | 02 | concluída |
 | 04 | [Área admin](tasks/04-area-admin.md) | 01, 03 | concluída |
 | 05 | [Container + k8s](tasks/05-container-k8s.md) | 02, 03, 04 | concluída |
-| 06 | [E2E browser](tasks/06-e2e-browser.md) | 05 | pendente |
+| 06 | [E2E browser](tasks/06-e2e-browser.md) | 05 | concluída |
 
 ## Critérios de sucesso da fase
 
 - [x] Gateway expõe `/auth/refresh` + `/admin/users`, `/admin/orders`, `/admin/payments` (ADMIN; USER→403; sem token→401).
 - [x] RPCs `ListUsers`/`ListAllOrders`/`ListPayments` funcionam ponta a ponta (gRPC + REST).
-- [ ] A UI (`ui/`) builda e é servida por nginx no cluster; login (USER e ADMIN) funciona via proxy.
-- [ ] Área cliente: catálogo → carrinho → checkout → pedido CONFIRMED → notificação visível na UI.
-- [ ] Área admin: CRUD de produto refletido no catálogo; listagens de usuários/pedidos/pagamentos renderizam.
-- [ ] Auto-refresh: sessão sobrevive à expiração do access token (renova antes do 401).
-- [ ] Suíte browser E2E passa (fluxo feliz cliente + admin + auth).
-- [ ] Cleanup de dados (`cleanup.sh`) continua funcionando com dados criados pela UI (mesma taggeação por runId).
+- [x] A UI (`ui/`) builda e é servida por nginx no cluster; login (USER e ADMIN) funciona via proxy.
+- [x] Área cliente: catálogo → carrinho → checkout → pedido CONFIRMED → notificação visível na UI.
+- [x] Área admin: CRUD de produto refletido no catálogo; listagens de usuários/pedidos/pagamentos renderizam.
+- [x] Auto-refresh: sessão sobrevive à expiração do access token (renova antes do 401).
+- [x] Suíte browser E2E passa (fluxo feliz cliente + admin + auth).
+- [x] Cleanup de dados (`cleanup.sh`) continua funcionando com dados criados pela UI (mesma taggeação por runId).
 
 ## Referências
 
