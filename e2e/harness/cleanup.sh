@@ -100,8 +100,30 @@ fi
 # --- Self-check: nada taggeado pelo runId deve sobreviver ----------------
 left_users="$(psql auth "SELECT count(*) FROM users WHERE email LIKE 'e2e-${RUN_ID}@%';")"
 left_products="$(psql catalog "SELECT count(*) FROM products WHERE name LIKE 'e2e-${RUN_ID}-%';")"
-if [ "$left_users" != "0" ] || [ "$left_products" != "0" ]; then
-  echo "cleanup incompleto: users=${left_users} products=${left_products} taggeados ${RUN_ID}" >&2
+
+# Residual de orders/payments/carts/notifications (Fase 10 / task 06): são
+# ligados aos ids CAPTURADOS antes dos deletes (user_ids/order_ids) — não há
+# mais tag runId nas linhas. Lista vazia => nada a verificar (residual 0).
+left_orders=0
+left_payments=0
+left_carts=0
+left_notifications=0
+if [ -n "$user_ids" ]; then
+  users_csv="$(echo "$user_ids" | to_csv)"
+  left_orders="$(psql order "SELECT count(*) FROM orders WHERE user_id IN (${users_csv});")"
+  left_carts="$(psql cart "SELECT count(*) FROM carts WHERE user_id IN (${users_csv});")"
+fi
+if [ -n "$order_ids" ]; then
+  orders_csv="$(echo "$order_ids" | to_csv)"
+  orders_pipe="$(echo "$order_ids" | to_pipe)"
+  left_payments="$(psql payment "SELECT count(*) FROM payments WHERE order_id IN (${orders_csv});")"
+  left_notifications="$(psql notification "SELECT count(*) FROM notifications WHERE payload ~ '\"order_id\":(${orders_pipe})[,}]';")"
+fi
+
+if [ "$left_users" != "0" ] || [ "$left_products" != "0" ] || \
+   [ "$left_orders" != "0" ] || [ "$left_payments" != "0" ] || \
+   [ "$left_carts" != "0" ] || [ "$left_notifications" != "0" ]; then
+  echo "cleanup incompleto: users=${left_users} products=${left_products} orders=${left_orders} payments=${left_payments} carts=${left_carts} notifications=${left_notifications} (runId=${RUN_ID})" >&2
   exit 1
 fi
 echo "cleanup completo (runId=${RUN_ID})"

@@ -22,7 +22,10 @@ test.describe('ui admin', () => {
   });
 
   test.afterAll(() => {
-    sh('cleanup.sh', RUN_ID); // teardown: remove os dados do run
+    // Teardown completo: remove os dados do run (cleanup.sh), encerra os
+    // port-forwards gateway+UI e restaura o estado (failure-rate/replicas).
+    // Evita vazamento de port-forward entre runs (Fase 10 / task 06).
+    sh('stack.sh', 'down', RUN_ID);
   });
 
   test('CRUD de produto + listagens renderizam', async ({ page }) => {
