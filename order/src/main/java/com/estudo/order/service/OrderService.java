@@ -19,6 +19,8 @@ import com.estudo.payment.grpc.PaymentProto.ChargeRequest;
 import com.estudo.payment.grpc.PaymentServiceGrpc;
 import io.grpc.CallCredentials;
 import io.grpc.Metadata;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,8 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class OrderService {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
     public record ItemView(long productId, String name, int quantity, BigDecimal unitPrice) {
     }
@@ -157,8 +161,7 @@ public class OrderService {
 
             return transition(order, Order.Status.CONFIRMED, "CONFIRMED");
         } catch (Exception e) {
-            System.out.println("[saga] pedido " + order.getId() + " falhou: " + e.getMessage()
-                    + " -> compensando");
+            log.warn("[saga] pedido {} falhou: {} -> compensando", order.getId(), e.getMessage());
             compensate(order, reserved, charged);
             return transition(order, Order.Status.CANCELLED, "CANCELLED");
         }
@@ -174,7 +177,7 @@ public class OrderService {
                                 .releaseStock(ReleaseStockRequest.newBuilder()
                                         .setProductId(item.productId()).setQuantity(item.quantity()).build()));
             } catch (Exception e) {
-                System.out.println("[saga] release falhou para produto " + item.productId() + ": " + e.getMessage());
+                log.warn("[saga] release falhou para produto {}: {}", item.productId(), e.getMessage());
             }
         }
         if (charged) {
@@ -185,7 +188,7 @@ public class OrderService {
                                 .refund(com.estudo.payment.grpc.PaymentProto.RefundRequest.newBuilder()
                                         .setOrderId(order.getId()).build()));
             } catch (Exception e) {
-                System.out.println("[saga] refund falhou para pedido " + order.getId() + ": " + e.getMessage());
+                log.warn("[saga] refund falhou para pedido {}: {}", order.getId(), e.getMessage());
             }
         }
     }

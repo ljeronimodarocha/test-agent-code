@@ -144,6 +144,10 @@ public class GrpcBridge {
                 case INVALID_ARGUMENT -> HttpStatus.BAD_REQUEST;
                 case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
                 case ALREADY_EXISTS -> HttpStatus.CONFLICT;
+                // Fase 10 / Task 04: FAILED_PRECONDITION = estado invalido / regra
+                // de negocio violada (ex.: carrinho vazio no checkout, estoque
+                // insuficiente, refund de pagamento nao aprovado) -> 422, nao 500.
+                case FAILED_PRECONDITION -> HttpStatus.UNPROCESSABLE_ENTITY;
                 case UNAVAILABLE, DEADLINE_EXCEEDED -> HttpStatus.SERVICE_UNAVAILABLE;
                 default -> HttpStatus.INTERNAL_SERVER_ERROR;
             };
@@ -153,6 +157,13 @@ public class GrpcBridge {
 
     private Map<String, String> errorBody(Throwable error) {
         if (error instanceof StatusRuntimeException grpc) {
+            // Fase 10 / Task 04: FAILED_PRECONDITION nao e "servico interno
+            // falhou" — a description ja e o motivo de dominio (ex.: "estoque
+            // insuficiente"); devolve ela direto para a UI exibir.
+            if (grpc.getStatus().getCode() == io.grpc.Status.Code.FAILED_PRECONDITION) {
+                String description = grpc.getStatus().getDescription();
+                return Map.of("error", description == null ? "estado invalido" : description);
+            }
             return Map.of("error", "servico interno falhou: " + grpc.getStatus().getCode()
                     + " " + grpc.getStatus().getDescription());
         }

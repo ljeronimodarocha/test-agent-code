@@ -3,6 +3,8 @@ package com.estudo.notification.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.estudo.notification.domain.Notification;
 import com.estudo.notification.repo.NotificationRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,6 +17,8 @@ import java.util.Map;
  */
 @Service
 public class NotificationService {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
     public record NotificationView(long id, String eventType, String payload, String status, String sentAt) {
     }
@@ -54,7 +58,7 @@ public class NotificationService {
         }
 
         notificationRepository.save(new Notification(eventType.toString(), payload, "SENT"));
-        System.out.println("[notification] enviada (simulada): " + message);
+        log.info("[notification] enviada (simulada): {}", message);
     }
 
     /** Historico (mais recentes primeiro), com limite opcional (0 = sem limite). */
