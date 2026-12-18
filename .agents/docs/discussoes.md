@@ -308,6 +308,19 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-024 — CI: GITHUB_TOKEN sem `packages: write` (Fase 9, correção de infra)
+
+**Contexto:** No PR da Fase 9, o job `build-test-deploy` falhou no publish para o GHCR com `error from registry: installation not allowed to Create organization package`. Causa: o workflow `ci-per-service.yml` não declara `permissions:`, e o padrão do token `GITHUB_TOKEN` é somente leitura para packages — o primeiro push (que cria o pacote automaticamente) é negado. Não é preciso "registrar" a aplicação manualmente: o GHCR cria o pacote no primeiro push bem-sucedido.
+
+**Opções:**
+- (a) Declarar `permissions: {contents: read, packages: write}` no job do workflow.
+- (b) Mudar o padrão de permissões do repo/org (Settings → Actions → General) para read/write.
+- (c) Usar um PAT com `write:packages` em vez do `GITHUB_TOKEN`.
+
+**Status:** Fechado como **(a)** — permissões explícitas no workflow (menor mudança, não depende de configuração manual do repo/org, e é o padrão recomendado pela documentação do GitHub). Motivo: o pacote é criado automaticamente no primeiro push com a permissão correta.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?
