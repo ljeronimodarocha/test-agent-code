@@ -295,6 +295,19 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-023 — CI: `mvn test` não gera jar (Fase 9, correção de infra)
+
+**Contexto:** O CI por serviço (`.github/workflows/ci-per-service.yml`) rodava `mvn -B -pl <servico> test` e depois `docker build` — mas o Dockerfile de cada serviço faz `COPY target/*.jar` e o jar só é gerado na fase `package`. Em checkout limpo do GitHub (sem jar prévio), o build da imagem falhava para os serviços Java alterados no PR. Isso ficou mascarado localmente porque builds manuais/`ci/pipeline.sh` deixavam jars antigos em `target/` (armadilha já registrada nas notas da task 01 da Fase 9).
+
+**Opções:**
+- (a) Trocar `test` → `package` no CI e no pipeline local (package roda os testes E gera o jar).
+- (b) Manter `test` e adicionar um step `package` separado (dupla execução da compilação).
+- (c) Mudar o Dockerfile para não depender do jar (multi-stage com `mvn package` dentro da imagem — pesado, muda o padrão das fases).
+
+**Status:** Fechado como **(a)** — `mvn -B -pl <servico> package` no workflow + `ci/pipeline.sh`. Motivo: menor mudança, mantém o padrão dos Dockerfiles (`COPY target/*.jar`) e os testes continuam rodando (package executa a fase test). Validado localmente: `mvn test` dos 4 serviços passa (BUILD SUCCESS); `docker build` sem jar falha (confirmando a causa).
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

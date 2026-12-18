@@ -50,8 +50,10 @@ if ! curl -sf "http://localhost:5000/v2/_catalog" >/dev/null 2>&1; then
   sleep 2
 fi
 
-echo "[1/5] build + teste (mvn -pl ${svc} test)"
-mvn -q -pl "${svc}" test
+echo "[1/5] build + teste + jar (mvn -pl ${svc} package)"
+# `package` (nao `test`): roda os testes E gera o jar — o Dockerfile do servico
+# faz COPY target/*.jar; sem o jar o build da imagem falha (jar velho/ausente).
+mvn -q -pl "${svc}" package
 
 echo "[2/5] imagem docker (${IMAGE})"
 docker build -q -t "${IMAGE}" "${svc}/"

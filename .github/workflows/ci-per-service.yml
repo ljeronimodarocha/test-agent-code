@@ -63,8 +63,11 @@ jobs:
           cache: maven
 
       # 1) build + teste do servico (modulo standalone; sem deps inter-modulo).
+      #    `package` (nao `test`): alem de rodar os testes, gera o jar em
+      #    target/ — o Dockerfile do servico faz COPY target/*.jar e sem o jar
+      #    o build da imagem falha em checkout limpo (CI).
       - name: Build + test
-        run: mvn -B -pl "${{ matrix.service }}" test
+        run: mvn -B -pl "${{ matrix.service }}" package
 
       # 2) imagem docker do servico.
       - name: Build image
