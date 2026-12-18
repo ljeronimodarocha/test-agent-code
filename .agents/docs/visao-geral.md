@@ -67,6 +67,6 @@ Ver `ARCHITECTURE.md` para o detalhe.
 | 7 | Refatoramento do jwt-lab | 1 dia |
 | 8 | Testes E2E com Playwright (concluída) | — |
 | 9 | UI front-end (concluída) | 4–5 dias |
-| 10 | Consolidação (correções pós-Fase 9) | 2–3 dias |
+| 10 | Consolidação (correções pós-Fase 9, concluída) | — |
 
 Detalhe em `.agents/plans/`.
