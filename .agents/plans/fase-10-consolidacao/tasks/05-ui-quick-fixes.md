@@ -1,7 +1,7 @@
 # Task 05 — Ajustes rápidos da UI
 
 **Plano:** `.agents/plans/fase-10-consolidacao/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** —
 
 ## Objetivo
@@ -20,16 +20,25 @@ Corrigir os gaps de UX/build da `ui/` identificados na revisão, sem mudar a sta
 
 ## Critérios de aceitação
 
-- [ ] `ui/.dockerignore` existe e exclui `node_modules`/`dist`.
-- [ ] Rota catch-all renderiza uma página 404 com navegação.
-- [ ] `CatalogPage` tem link para o detalhe do produto (`ProductPage`).
-- [ ] `npm run build` passa.
+- [x] `ui/.dockerignore` existe e exclui `node_modules`/`dist`.
+- [x] Rota catch-all renderiza uma página 404 com navegação.
+- [x] `CatalogPage` tem link para o detalhe do produto (`ProductPage`).
+- [x] `npm run build` passa.
 
 ## Notas
 
+**Evidências (validado):**
+- `ui/.dockerignore` criado (`node_modules`, `dist`, `.git`, `*.log`, `.port-forward.*`) —
+  contexto de build = `ui/` (Dockerfile faz `COPY . .` após `npm ci`).
+- `ui/src/pages/NotFoundPage.tsx` (novo): página "não encontrada" com `<Link to="/">` ao
+  catálogo; rota `<Route path="*" element={<NotFoundPage />} />` em `App.tsx`, fora dos
+  guards (vale em qualquer estado de auth).
+- `CatalogPage.tsx`: nome do produto agora é `<Link to={/products/${id}}>` (a página de
+  detalhe deixa de ser órfã).
+- `npm run build` (tsc + vite) → exit 0, 50 módulos, sem erros de tipo.
+
+**Questões abertas registradas (fora do escopo desta task/fase):**
 - **Refresh proativo** (critério da Fase 9 "renova antes do 401"): o refresh atual é
-  reativo (no 401, single-flight). Proativo exigiria timer de expiração dos claims —
-  registrado como questão aberta (fora do escopo desta task/fase).
-- Tokens em `localStorage` (XSS-readable): aceitável para estudo; registrado nas notas
-  da revisão, não corrigido aqui.
+  reativo (no 401, single-flight). Proativo exigiria timer de expiração dos claims.
+- Tokens em `localStorage` (XSS-readable): aceitável para estudo; não corrigido aqui.
 - Sem validação runtime dos payloads (`apiCall<T>` cast cego): aceitável para estudo.

@@ -13,6 +13,7 @@ import { AdminProductsPage } from "./pages/admin/AdminProductsPage";
 import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
 import { AdminOrdersPage } from "./pages/admin/AdminOrdersPage";
 import { AdminPaymentsPage } from "./pages/admin/AdminPaymentsPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 
 /** Guard de rota autenticada: sem token -> /login (volta depois). */
 function RequireAuth() {
@@ -65,6 +66,10 @@ export default function App() {
           <Route path="/admin/payments" element={<AdminPaymentsPage />} />
         </Route>
       </Route>
+
+      {/* catch-all 404 (Fase 10 / task 05): caminho desconhecido -> página
+          "não encontrada" (fora dos guards, vale em qualquer estado de auth). */}
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

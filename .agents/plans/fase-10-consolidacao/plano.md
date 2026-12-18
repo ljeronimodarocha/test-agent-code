@@ -58,7 +58,7 @@ implementadas nesta fase (regra 7).
 - [x] `README.md`, `ROADMAP.md`, `ARCHITECTURE.md` e `visao-geral.md` descrevem a arquitetura real (checkout no gateway, compose infra-only, Fase 9 concluída, Fase 10 declarada).
 - [x] `ci/check-protos.sh` detecta drift de protos e passa no estado atual (após alinhar `monolith/` e `order/payment.proto` se necessário).
 - [x] Nenhum `System.out.println` em código de serviço (payment/notification/order/cart); `FAILED_PRECONDITION` mapeia para 422 no gateway.
-- [ ] `ui/` builda com `.dockerignore`; tem rota 404 e `ProductPage` acessível do catálogo.
+- [x] `ui/` builda com `.dockerignore`; tem rota 404 e `ProductPage` acessível do catálogo.
 - [ ] Suíte E2E browser encerra os port-forwards que abriu; `cleanup.sh` verifica orders/payments/cart/notifications além de users/products.
 
 ## Referências
@@ -76,5 +76,5 @@ implementadas nesta fase (regra 7).
 | 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | 01 | concluída |
 | 03 | [Anti-drift de protos](tasks/03-check-protos.md) | — | concluída |
 | 04 | [Logging estruturado + mapeamento de erro do bridge](tasks/04-logging-e-bridge.md) | — | concluída |
-| 05 | [Ajustes rápidos da UI](tasks/05-ui-quick-fixes.md) | — | pendente |
+| 05 | [Ajustes rápidos da UI](tasks/05-ui-quick-fixes.md) | — | concluída |
 | 06 | [Harness E2E: teardown + self-check](tasks/06-e2e-harness.md) | 01 | pendente |
