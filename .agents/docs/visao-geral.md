@@ -35,11 +35,14 @@ Ver `ARCHITECTURE.md` para o detalhe.
 - Eventos assíncronos com DLQ.
 - Gateway REST→gRPC com validação de JWT.
 - Endurecimento: health checks, retries, idempotência, testes de contrato, load test.
+- Kubernetes (kind) + CI/CD por serviço + observabilidade (Prometheus/Grafana/Jaeger) — Fase 6.
+- Testes E2E com Playwright (API-only + browser) — Fases 8 e 9.
+- UI front-end (SPA React+Vite+TS, área cliente + admin) — Fase 9.
 
 **Fora do escopo (na base do estudo):**
-- Kubernetes/CI-CD/observabilidade avançada são opcionais (Fase 6).
 - Notificações reais (e-mail/SMS) — apenas simuladas.
 - Gateway de pagamento real — simulado com atraso/falha aleatórios.
+- Kubernetes/CI-CD/observabilidade eram opcionais (Fase 6) e **foram implementados**.
 
 ## Critérios de sucesso
 
@@ -61,5 +64,9 @@ Ver `ARCHITECTURE.md` para o detalhe.
 | 4 | Gateway + segurança | 3 dias |
 | 5 | Endurecimento | 1 semana |
 | 6 | Produção-like (opcional) | 1–2 semanas |
+| 7 | Refatoramento do jwt-lab | 1 dia |
+| 8 | Testes E2E com Playwright (concluída) | — |
+| 9 | UI front-end (concluída) | 4–5 dias |
+| 10 | Consolidação (correções pós-Fase 9, concluída) | — |
 
 Detalhe em `.agents/plans/`.

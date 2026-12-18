@@ -82,7 +82,7 @@ Regras de ouro do estudo:
 - API Gateway: Spring Cloud Gateway (REST externo → gRPC interno) + validação de JWT.
 - Mensageria: Spring AMQP (RabbitMQ) — exchange por evento (topic), DLQ configurada.
 - Banco por serviço: Postgres (1 container por serviço) + Spring Data JPA/Flyway por serviço.
-- Docker Compose: 6 serviços + RabbitMQ + gateway + bancos.
+- Docker Compose (base da Fase 0): **infra** — RabbitMQ + Postgres por serviço + Redis. Os serviços/apps em si rodam no Kubernetes (kind, a partir da Fase 6); a stack de observabilidade (Prometheus/Grafana/Jaeger) também vive no cluster.
 - Observabilidade mínima: logs estruturados + health endpoint (actuator) em cada serviço.
 
 ### Pontos específicos de Java/gRPC no estudo
@@ -102,7 +102,8 @@ Regras de ouro do estudo:
 - Fase 6 — Produção-like (opcional, 1–2 semanas): Kubernetes, CI/CD por serviço, Prometheus/Grafana + tracing (OpenTelemetry).
 - Fase 7 — Refatoramento do jwt-lab (1 dia): reorganizar o módulo da Fase 0 priorizando organização, legibilidade e performance (ver `.agents/plans/fase-7-refatoramento-jwt-lab/`).
 - Fase 8 — Testes E2E com Playwright (concluída): suíte API-only contra o gateway (ver `.agents/plans/fase-8-e2e-playwright/`).
-- Fase 9 — UI Front-end (4–5 dias): SPA React+Vite+TS em `ui/` com área de cliente (catálogo, carrinho, checkout, pedidos, notificações) e área admin (produtos, usuários, pedidos, pagamentos); extensões no gateway (rotas admin + `/auth/refresh`); container nginx + k8s; browser E2E com Playwright (ver `.agents/plans/fase-9-ui-front-end/`).
+- Fase 9 — UI Front-end (concluída, 4–5 dias): SPA React+Vite+TS em `ui/` com área de cliente (catálogo, carrinho, checkout, pedidos, notificações) e área admin (produtos, usuários, pedidos, pagamentos); extensões no gateway (rotas admin + `/auth/refresh`); container nginx + k8s; browser E2E com Playwright (ver `.agents/plans/fase-9-ui-front-end/`).
+- Fase 10 — Consolidação (concluída, 2–3 dias): correções pós-Fase 9 — CI (branch `master` + serviço `ui`), consistência dos docs-mestre com a arquitetura real, anti-drift de protos, logging estruturado + mapeamento de erro do bridge, ajustes rápidos da UI e teardown do harness E2E (ver `.agents/plans/fase-10-consolidacao/`).
 
 ## 6. Ordem de implementação
 1. auth-service (base do JWT)
@@ -113,11 +114,11 @@ Regras de ouro do estudo:
 6. notification-service (fecha o loop de eventos)
 
 ## 7. Critérios de sucesso
-- docker compose up sobe tudo e cada serviço responde sozinho.
+- docker compose up sobe a **infra** (RabbitMQ + bancos por serviço + Redis); os serviços/apps rodam no Kubernetes (kind) e cada um responde sozinho.
 - Fluxo completo: registrar → carrinho → checkout → pagamento → notificação.
 - Falha proposital no payment → order volta a pending/cancelled (saga compensa).
-- Nenhum serviço acessa banco do vizinho (verificável no compose).
-- Escalar só o catalog (docker compose up --scale) sem mexer nos outros.
+- Nenhum serviço acessa banco do vizinho (verificável no compose/k8s: 1 banco por serviço).
+- Escalar só o catalog (réplicas no k8s) sem mexer nos outros.
 - gRPC com deadline configurado em todas as chamadas entre serviços.
 
 ## 8. Decisões (fechadas)

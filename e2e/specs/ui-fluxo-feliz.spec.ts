@@ -27,8 +27,11 @@ test.describe('ui fluxo feliz', () => {
   });
 
   test.afterAll(() => {
-    sh('cleanup.sh', RUN_ID); // teardown: remove os dados do run
-    sh('failure-mode.sh', 'revert'); // volta ao default 0.3
+    // Teardown completo: remove os dados do run, encerra os port-forwards
+    // gateway+UI e restaura o estado (failure-rate volta ao default 0.3 e
+    // payment replicas=1 — stack.sh down engloba cleanup.sh + failure-mode revert).
+    // Evita vazamento de port-forward entre runs (Fase 10 / task 06).
+    sh('stack.sh', 'down', RUN_ID);
   });
 
   test('login -> carrinho -> checkout CONFIRMED -> detalhe -> notificação', async ({ page }) => {

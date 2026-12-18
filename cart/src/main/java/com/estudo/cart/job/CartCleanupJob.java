@@ -1,6 +1,8 @@
 package com.estudo.cart.job;
 
 import com.estudo.cart.service.CartService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -13,6 +15,8 @@ import org.springframework.stereotype.Component;
 @Component
 @EnableScheduling
 public class CartCleanupJob {
+
+    private static final Logger log = LoggerFactory.getLogger(CartCleanupJob.class);
 
     private final CartService cartService;
     private final int ttlMinutes;
@@ -27,7 +31,7 @@ public class CartCleanupJob {
     public void cleanup() {
         int removed = cartService.cleanupAbandoned(ttlMinutes);
         if (removed > 0) {
-            System.out.println("[cart-cleanup] carrinhos abandonados removidos: " + removed);
+            log.info("[cart-cleanup] carrinhos abandonados removidos: {}", removed);
         }
     }
 }

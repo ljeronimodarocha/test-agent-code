@@ -2,6 +2,8 @@ package com.estudo.payment.service;
 
 import com.estudo.payment.domain.Payment;
 import com.estudo.payment.repo.PaymentRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,8 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 @Service
 public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     public record ChargeResult(Payment payment, boolean deduplicated) {
     }
@@ -57,8 +61,8 @@ public class PaymentService {
         try {
             return transactionTemplate.execute(status -> chargeOnce(orderId, amount, idempotencyKey));
         } catch (DataIntegrityViolationException e) {
-            System.out.println("[gateway] corrida na key=" + idempotencyKey
-                    + " — re lendo em nova transacao (UNIQUE barra a duplicata)");
+            log.info("[gateway] corrida na key={} — re lendo em nova transacao (UNIQUE barra a duplicata)",
+                    idempotencyKey);
             return transactionTemplate.execute(status -> chargeOnce(orderId, amount, idempotencyKey));
         }
     }
@@ -68,8 +72,8 @@ public class PaymentService {
         // Idempotencia (D-003 opcao (a)): key ja existente -> devolve sem cobrar de novo.
         var existing = paymentRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
-            System.out.println("[gateway] idempotente: key=" + idempotencyKey
-                    + " ja cobrada (payment " + existing.get().getId() + " " + existing.get().getStatus() + ")");
+            log.info("[gateway] idempotente: key={} ja cobrada (payment {} {})",
+                    idempotencyKey, existing.get().getId(), existing.get().getStatus());
             return new ChargeResult(existing.get(), true);
         }
 
@@ -79,8 +83,8 @@ public class PaymentService {
         sleep(delay);
         boolean approved = random.nextDouble() >= failureRate;
         String status = approved ? "APPROVED" : "FAILED";
-        System.out.println("[gateway] cobranca order=" + orderId + " amount=" + amount
-                + " delay=" + delay + "ms -> " + status + " (key=" + idempotencyKey + ")");
+        log.info("[gateway] cobranca order={} amount={} delay={}ms -> {} (key={})",
+                orderId, amount, delay, status, idempotencyKey);
 
         Payment payment = paymentRepository.save(new Payment(orderId, amount, status, idempotencyKey));
         return new ChargeResult(payment, false);
@@ -106,7 +110,7 @@ public class PaymentService {
         }
         payment.setStatus("REFUNDED");
         paymentRepository.save(payment);
-        System.out.println("[gateway] estorno order=" + orderId + " payment=" + payment.getId());
+        log.info("[gateway] estorno order={} payment={}", orderId, payment.getId());
         return payment;
     }
 

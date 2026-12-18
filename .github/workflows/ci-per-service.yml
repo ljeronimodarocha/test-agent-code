@@ -3,13 +3,14 @@
 # servicos afetados (dorny/paths-filter) e um job em matrix roda, PARA CADA
 # servico afetado: build + teste -> imagem -> publica no registry -> deploy
 # isolado no Kubernetes. Mudanca em <servico>/... so dispara esse servico;
-# mudanca em pom.xml (config compartilhada) dispara todos (pom.xml esta em cada
-# filtro). Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
+# mudanca em pom.xml (config compartilhada) dispara os servicos Java (pom.xml
+# esta em cada filtro). `ui` e Node (nao Maven) e dispara so com `ui/**`.
+# Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
 name: ci-per-service
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
 
 jobs:
@@ -44,15 +45,30 @@ jobs:
             gateway:
               - 'gateway/**'
               - 'pom.xml'
+            ui:
+              - 'ui/**'
+
+  # Anti-drift de protos (Fase 10 / Task 03): protos sao duplicados por modulo
+  # (cada servico e dono; gateway/monolith/order/cart mantem copias). Compara
+  # cada copia x original e falha se divergirem. Roda em todo push/PR (barato,
+  # sem matrix) — drift de contrato nao pode esperar o filtro de paths.
+  check-protos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar protos (copias x originais)
+        run: bash ci/check-protos.sh
 
   build-test-deploy:
     needs: detect
     if: ${{ needs.detect.outputs.services != '[]' && needs.detect.outputs.services != '' }}
     runs-on: ubuntu-latest
     # `packages: write` para o publish no GHCR (GITHUB_TOKEN padrao e read-only
-    # para packages; sem isso o primeiro push falha com "installation not allowed
-    # to Create organization package"). O pacote e criado automaticamente no
-    # primeiro push — nao precisa de registro manual.
+    # para packages; sem isso o push falha com "denied"). O caminho deve ser
+    # repo-scoped (ghcr.io/<owner>/<repo>/<imagem>): o GITHUB_TOKEN so publica em
+    # pacotes vinculados ao repositorio atual — um caminho fora do repo (ex.
+    # <owner>/estudo/<svc>) e negado pelo registry ("error from registry:
+    # denied"). O pacote e criado automaticamente no primeiro push.
     permissions:
       contents: read
       packages: write
@@ -63,38 +79,72 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - if: ${{ matrix.service != 'ui' }}
+        uses: actions/setup-java@v4
         with:
           java-version: "21"
           distribution: temurin
           cache: maven
+      - if: ${{ matrix.service == 'ui' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
 
       # 1) build + teste do servico (modulo standalone; sem deps inter-modulo).
-      #    `package` (nao `test`): alem de rodar os testes, gera o jar em
-      #    target/ — o Dockerfile do servico faz COPY target/*.jar e sem o jar
-      #    o build da imagem falha em checkout limpo (CI).
+      #    Java: `package` (nao `test`) gera o jar em target/ — o Dockerfile faz
+      #    COPY target/*.jar e sem o jar o build da imagem falha em checkout limpo.
+      #    ui: Node (npm ci + build); nao e modulo Maven.
       - name: Build + test
-        run: mvn -B -pl "${{ matrix.service }}" package
+        run: |
+          if [ "${{ matrix.service }}" = "ui" ]; then
+            cd ui && npm ci && npm run build
+          else
+            mvn -B -pl "${{ matrix.service }}" package
+          fi
 
       # 2) imagem docker do servico.
       - name: Build image
         run: docker build -t "estudo/${{ matrix.service }}:${{ github.sha }}" "${{ matrix.service }}/"
 
-      # 3) publica no registry (GHCR) por servico.
+      # 3) publica no registry (GHCR) por servico. Caminho repo-scoped
+      # (ghcr.io/<owner>/<repo>/<imagem>) — o unico que o GITHUB_TOKEN pode
+      # criar/push (pacotes vinculados ao repo; ver comentario em permissions).
+      # Retry no push: na primeira publicacao de N pacotes em paralelo o GHCR
+      # pode negar a criacao de forma TRANSITORIA (D-024, PR #1: 3 de 4 jobs
+      # negados, re-run resolveu); 3 tentativas com backoff absorvem isso sem
+      # mascara falha real (ultima tentativa falha o job).
       - name: Publish image
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker tag "estudo/${{ matrix.service }}:${{ github.sha }}" "ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
-          docker push "ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
+          docker tag "estudo/${{ matrix.service }}:${{ github.sha }}" "ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}"
+          for attempt in 1 2 3; do
+            if docker push "ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}"; then
+              exit 0
+            fi
+            echo "[publish] tentativa ${attempt}/3 falhou; aguardando 10s..."
+            sleep 10
+          done
+          echo "[publish] push falhou apos 3 tentativas" >&2
+          exit 1
 
       # 4) deploy isolado no Kubernetes (so o deployment do servico).
+      #    Gate: push em master. O passo nao e codigo morto, mas o repo de estudo
+      #    usa kind local (inacessivel do runner) — por isso, sem o secret
+      #    KUBECONFIG configurado, o deploy e pulado (exit 0) e o CI em master nao
+      #    quebra. Deploy real e via ci/pipeline.sh (D-026).
       - name: Deploy (isolated)
-        if: ${{ github.ref == 'refs/heads/main' }}
+        if: ${{ github.ref == 'refs/heads/master' }}
         env:
           KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
         run: |
+          if [ -z "${KUBECONFIG_DATA}" ]; then
+            echo "[deploy] secret KUBECONFIG ausente — pulando deploy (kind local e inacessivel do runner; ver D-026)."
+            exit 0
+          fi
           echo "$KUBECONFIG_DATA" > kubeconfig.yaml
           export KUBECONFIG=kubeconfig.yaml
           kubectl -n estudo set image "deployment/${{ matrix.service }}" \
-            "${{ matrix.service }}=ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
+            "${{ matrix.service }}=ghcr.io/${{ github.repository }}/${{ matrix.service }}:${{ github.sha }}"
           kubectl -n estudo rollout status "deployment/${{ matrix.service }}" --timeout=120s

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { apiCall } from "../../api/client";
 import type { Product } from "../../api/types";
 
@@ -65,7 +66,9 @@ export function CatalogPage() {
           <tbody>
             {products.map((product) => (
               <tr key={product.id}>
-                <td>{product.name}</td>
+                <td>
+                  <Link to={`/products/${product.id}`}>{product.name}</Link>
+                </td>
                 <td>{product.category}</td>
                 <td>{product.price.toFixed(2)}</td>
                 <td>{product.stock}</td>
