@@ -319,6 +319,8 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 **Status:** Fechado como **(a)** — permissões explícitas no workflow (menor mudança, não depende de configuração manual do repo/org, e é o padrão recomendado pela documentação do GitHub). Motivo: o pacote é criado automaticamente no primeiro push com a permissão correta.
 
+**Desfecho (validado no PR #1):** com `packages: write`, o gateway publishou com sucesso, mas auth/order/payment ainda falharam com `denied` — os 4 jobs da matrix criam os pacotes **em paralelo** e a criação simultânea correu (3 negações, 1 sucesso). Os pacotes (`estudo/auth|order|payment|gateway`) foram criados; ao **re-executar os jobs falhados** o push passou a ser *write* (pacote já existente) e os 4 jobs concluíram com **Success** (run #3, attempt #2). Lição: na primeira publicação de N pacotes distintos em paralelo, pode haver negação transitória de criação — re-executar resolve; depois são sempre writes.
+
 ---
 
 ## Questões abertas (sem opção definida)
