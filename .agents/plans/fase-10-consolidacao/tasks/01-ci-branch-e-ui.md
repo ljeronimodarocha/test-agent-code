@@ -59,3 +59,15 @@ não tem `catalog.proto`). Trocado por `if [[ -f … ]]; then add; fi`. Bug não
   limitado: um runner `ubuntu-latest` não alcança um kind local. Gate em `master`
   (coerência) + skip sem secret; deploy real é local (`ci/pipeline.sh`). Ver D-026.
 - E2E no CI: requer cluster kind no runner — registrado como questão aberta, não implementado.
+
+**Correção posterior (PR #2, run #5 do CI):** o passo "Publish image" falhava com
+`error from registry: denied` em todos os serviços da matrix — o alvo
+`ghcr.io/<owner>/estudo/<svc>` não é repo-scoped, e o `GITHUB_TOKEN` (mesmo com
+`packages: write`) só publica em pacotes vinculados ao repositório. O passo nunca
+havia sido exercitado antes porque as runs anteriores do CI não tinham serviços Java
+detectados (a Fase 9 tocava só `ui/`, que o workflow antigo nem mapeava). Corrigido
+para `ghcr.io/<owner>/<repo>/<svc>` (publish + referência do deploy + comentário em
+`permissions`); D-026 atualizado. Além disso, o `docker push` ganhou retry limitado
+(3 tentativas, backoff 10s) para absorver a negação transitória de criação em
+paralelo documentada no D-024 (a última tentativa falha o job — falha real não é
+mascarada). Build+test e build da imagem já passavam — a falha era só no push.

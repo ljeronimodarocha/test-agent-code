@@ -350,9 +350,14 @@ intactos). Refletido em `ARCHITECTURE.md` §5 (Fase 10 / Task 02). Reabrir só c
 **Contexto:** Coexistem três convenções de imagem: (1) manifests k8s pinam
 `estudo/<svc>:local` (baseline via `kind load`); (2) o pipeline local
 (`ci/pipeline.sh`) publica em `estudo-registry:5000` e faz `kubectl set image`;
-(3) o CI (GitHub) publica em `ghcr.io/<owner>/estudo/<svc>:<sha>`. A tag `:local` fica em
-cache no node do kind e não é re-puxada (armadilha registrada nas notas da Fase 9), e
-`kubectl apply -f k8s/<svc>.yaml` reverte o deploy para o baseline `:local`.
+(3) o CI (GitHub) publica em `ghcr.io/<owner>/<repo>/<svc>:<sha>` (caminho
+repo-scoped — o `GITHUB_TOKEN` só publica em pacotes vinculados ao repositório;
+o caminho anterior `ghcr.io/<owner>/estudo/<svc>` era **negado** pelo registry
+com "error from registry: denied" (run #5 do CI, PR #2) e foi corrigido em
+seguida). A tag
+`:local` fica em cache no node do kind e não é re-puxada (armadilha registrada nas
+notas da Fase 9), e `kubectl apply -f k8s/<svc>.yaml` reverte o deploy para o
+baseline `:local`.
 
 **Opções:**
 - (a) Unificar em **GHCR** (manifests + pipeline local apontam para ghcr.io) — um só
