@@ -14,9 +14,10 @@ import java.util.Map;
 public class RoutePolicies {
 
     private static final Map<String, RoutePolicy> POLICIES = Map.ofEntries(
-            // auth: publico (emite os tokens)
+            // auth: publico (emite os tokens; refresh renova sem exigir auth)
             Map.entry("auth-register", RoutePolicy.PUBLIC),
             Map.entry("auth-login", RoutePolicy.PUBLIC),
+            Map.entry("auth-refresh", RoutePolicy.PUBLIC),
             // catalog: leituras publicas; escritas exigem ADMIN
             Map.entry("products-list", RoutePolicy.PUBLIC),
             Map.entry("products-get", RoutePolicy.PUBLIC),
@@ -33,7 +34,11 @@ public class RoutePolicies {
             Map.entry("orders-list", RoutePolicy.AUTHENTICATED),
             Map.entry("orders-get", RoutePolicy.AUTHENTICATED),
             // notifications: exige auth
-            Map.entry("notifications-list", RoutePolicy.AUTHENTICATED));
+            Map.entry("notifications-list", RoutePolicy.AUTHENTICATED),
+            // admin (Fase 9): exige role ADMIN
+            Map.entry("admin-users", RoutePolicy.ADMIN),
+            Map.entry("admin-orders", RoutePolicy.ADMIN),
+            Map.entry("admin-payments", RoutePolicy.ADMIN));
 
     /** Politica de uma rota; rota desconhecida cai em AUTHENTICATED (fail-closed). */
     public RoutePolicy of(String routeName) {

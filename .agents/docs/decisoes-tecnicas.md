@@ -84,3 +84,31 @@ Formato: **status → contexto → decisão → consequências**.
 - **Contexto:** O repo foi publicado no GitHub. As implementações das fases (features emergentes dos planos) precisam de um fluxo de versionamento com isolamento, revisão e integração controlada.
 - **Decisão:** Ao iniciar a implementação de uma fase (plano pronto), criar a branch `feature/<fase>-<slug>` (kebab-case, minúsculas, sem acentos) declarada no plano da fase; todas as alterações da fase acontecem nessa branch; ao final, commit + push + MR para `master`.
 - **Consequências:** `master` permanece estável durante a implementação; o MR revisa a fase completa. Codificado na regra 9 do `AGENTS.md`.
+
+## ADR-012 — Stack da UI: React + Vite + TypeScript
+
+- **Status:** Aceita (ver D-018)
+- **Contexto:** Fase 9 cria a front-end do e-commerce; a stack precisava ser decidida.
+- **Decisão:** SPA em **React + Vite + TypeScript** na pasta `ui/`, consumindo o gateway via base relativa `/api`.
+- **Consequências:** Build com Vite; dev server com proxy (ferramenta de desenvolvimento); produção servida por nginx (ADR-014). Não usar SSR (Next.js) nem JS puro sem build.
+
+## ADR-013 — Extensões do gateway: rotas admin + /auth/refresh
+
+- **Status:** Aceita (ver D-019 e D-020)
+- **Contexto:** A área admin precisa de usuários/todos os pedidos/pagamentos; a sessão precisa renovar o access token.
+- **Decisão:** RPCs novos `ListUsers` (auth), `ListAllOrders` (order), `ListPayments` (payment) + rotas gateway `POST /auth/refresh` (PUBLIC, chama o RPC `Refresh` existente) e `GET /admin/users`, `GET /admin/orders`, `GET /admin/payments` (política ADMIN, fail-closed). O gateway passa a ter cópia de `payment.proto` (ausente hoje).
+- **Consequências:** `ListOrders` (por userId) permanece; `ListAllOrders` é novo. Adapters seguem o padrão `AbstractRestAdapter`/`RoutePolicies`/`GrpcBridge`.
+
+## ADR-014 — Runtime da UI: container nginx + manifest k8s
+
+- **Status:** Aceita (ver D-021)
+- **Contexto:** Como implantar a UI no estudo.
+- **Decisão:** `ui/Dockerfile` multi-stage (build node → nginx:alpine servindo `dist/` + proxy `/api/*` → `gateway:8088` intra-cluster) + `k8s/ui.yaml` (Deployment + Service ClusterIP) no cluster kind `estudo`.
+- **Consequências:** Mesmo padrão das Fases 2–6 (deployável por serviço); resources leves (nginx ~128Mi — D-016 aplica-se aos apps Java). Dev continua via proxy do Vite.
+
+## ADR-015 — Browser E2E com Playwright (reabre D-011)
+
+- **Status:** Aceita (ver D-022)
+- **Contexto:** D-011 escolheu API-only porque não havia UI; a Fase 9 cria a UI.
+- **Decisão:** Projeto browser (Playwright chromium) na suíte `e2e/` cobrindo login (USER/ADMIN), fluxo feliz do cliente (catálogo → carrinho → checkout → pedidos → notificação) e gestão do admin (CRUD produto + listagens). Reusa harness (`stack.sh`, `cleanup.sh`, `failure-mode.sh`) + seed.
+- **Consequências:** `npx playwright install chromium`; specs browser alvo da UI implantada (port-forward), não o gateway direto.

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -88,6 +89,11 @@ public class PaymentService {
     public Payment get(long orderId) {
         return paymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("pagamento nao encontrado para o pedido: " + orderId));
+    }
+
+    /** Todos os pagamentos, sem filtro (area admin — Fase 9 / task 01). */
+    public List<Payment> listAll() {
+        return paymentRepository.findAll();
     }
 
     /** Estorno: apenas de cobranca aprovada (usado no cancelamento da saga/task 04). */

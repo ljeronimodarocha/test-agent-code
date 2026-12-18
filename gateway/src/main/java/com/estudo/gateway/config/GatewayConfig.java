@@ -30,6 +30,8 @@ public class GatewayConfig {
                         .filters(spec -> spec.filter(bridge.bridge("auth-register"))).uri("no-op://gateway"))
                 .route("auth-login", r -> r.path("/auth/login").and().method(HttpMethod.POST)
                         .filters(spec -> spec.filter(bridge.bridge("auth-login"))).uri("no-op://gateway"))
+                .route("auth-refresh", r -> r.path("/auth/refresh").and().method(HttpMethod.POST)
+                        .filters(spec -> spec.filter(bridge.bridge("auth-refresh"))).uri("no-op://gateway"))
                 // catalog: leituras publicas; escritas exigem ADMIN (Task 03)
                 .route("products-list", r -> r.path("/products").and().method(HttpMethod.GET)
                         .filters(spec -> spec.filter(bridge.bridge("products-list"))).uri("no-op://gateway"))
@@ -60,6 +62,13 @@ public class GatewayConfig {
                 // notifications (protegido)
                 .route("notifications-list", r -> r.path("/notifications").and().method(HttpMethod.GET)
                         .filters(spec -> spec.filter(bridge.bridge("notifications-list"))).uri("no-op://gateway"))
+                // admin (Fase 9 / task 01): exigem role ADMIN
+                .route("admin-users", r -> r.path("/admin/users").and().method(HttpMethod.GET)
+                        .filters(spec -> spec.filter(bridge.bridge("admin-users"))).uri("no-op://gateway"))
+                .route("admin-orders", r -> r.path("/admin/orders").and().method(HttpMethod.GET)
+                        .filters(spec -> spec.filter(bridge.bridge("admin-orders"))).uri("no-op://gateway"))
+                .route("admin-payments", r -> r.path("/admin/payments").and().method(HttpMethod.GET)
+                        .filters(spec -> spec.filter(bridge.bridge("admin-payments"))).uri("no-op://gateway"))
                 .build();
     }
 }

@@ -8,6 +8,8 @@ import com.estudo.order.grpc.OrderProto.CreateOrderRequest;
 import com.estudo.order.grpc.OrderProto.CreateOrderResponse;
 import com.estudo.order.grpc.OrderProto.GetOrderRequest;
 import com.estudo.order.grpc.OrderProto.GetOrderResponse;
+import com.estudo.order.grpc.OrderProto.ListAllOrdersRequest;
+import com.estudo.order.grpc.OrderProto.ListAllOrdersResponse;
 import com.estudo.order.grpc.OrderProto.ListOrdersRequest;
 import com.estudo.order.grpc.OrderProto.ListOrdersResponse;
 import com.estudo.order.grpc.OrderProto.Order;
@@ -23,7 +25,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** Endpoint gRPC do order-service (CreateOrder/GetOrder/ListOrders/ConfirmOrder/CancelOrder). */
+/** Endpoint gRPC do order-service (CreateOrder/GetOrder/ListOrders/ListAllOrders/ConfirmOrder/CancelOrder). */
 @GrpcService
 public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
 
@@ -68,6 +70,20 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         try {
             ListOrdersResponse.Builder builder = ListOrdersResponse.newBuilder();
             for (OrderView view : orderService.listByUser(request.getUserId())) {
+                builder.addOrders(toProto(view));
+            }
+            observer.onNext(builder.build());
+            observer.onCompleted();
+        } catch (Exception e) {
+            observer.onError(Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    @Override
+    public void listAllOrders(ListAllOrdersRequest request, StreamObserver<ListAllOrdersResponse> observer) {
+        try {
+            ListAllOrdersResponse.Builder builder = ListAllOrdersResponse.newBuilder();
+            for (OrderView view : orderService.listAll()) {
                 builder.addOrders(toProto(view));
             }
             observer.onNext(builder.build());

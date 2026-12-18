@@ -6,6 +6,7 @@ import com.estudo.catalog.grpc.CatalogServiceGrpc;
 import com.estudo.notification.grpc.NotificationServiceGrpc;
 import com.estudo.gateway.observability.GrpcTracing;
 import com.estudo.order.grpc.OrderServiceGrpc;
+import com.estudo.payment.grpc.PaymentServiceGrpc;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,9 +15,11 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Cliente gRPC do gateway (ADR-002): auth (9090), catalog (9091), cart
- * (9092), order (9093) e notification (9095). O payment (9094) e chamado
- * internamente pelo order-service (saga, ADR-006). O deadline eh aplicado
- * POR CHAMADA nos adapters (mesma descoberta das fases anteriores).
+ * (9092), order (9093), payment (9094) e notification (9095). Ate a Fase 9
+ * o payment (9094) era chamado apenas internamente pelo order-service
+ * (saga, ADR-006); a area admin lista pagamentos diretamente (task 01).
+ * O deadline eh aplicado POR CHAMADA nos adapters (mesma descoberta das
+ * fases anteriores).
  *
  * Hosts configuraveis (Fase 6 / Kubernetes): default "localhost" (rodada
  * local); em Kubernetes cada host aponta para o Service do cluster
@@ -38,6 +41,9 @@ public class GrpcClientConfig {
 
     @Value("${grpc.service.order.host:localhost}")
     private String orderHost;
+
+    @Value("${grpc.service.payment.host:localhost}")
+    private String paymentHost;
 
     @Value("${grpc.service.notification.host:localhost}")
     private String notificationHost;
@@ -88,6 +94,18 @@ public class GrpcClientConfig {
     @Bean
     public OrderServiceGrpc.OrderServiceBlockingStub orderStub(ManagedChannel orderChannel) {
         return OrderServiceGrpc.newBlockingStub(orderChannel);
+    }
+
+    @Bean(destroyMethod = "shutdown")
+    public ManagedChannel paymentChannel() {
+        return ManagedChannelBuilder.forAddress(paymentHost, 9094).usePlaintext()
+                .intercept(new GrpcTracing.TraceClientInterceptor())
+                .build();
+    }
+
+    @Bean
+    public PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub(ManagedChannel paymentChannel) {
+        return PaymentServiceGrpc.newBlockingStub(paymentChannel);
     }
 
     @Bean(destroyMethod = "shutdown")

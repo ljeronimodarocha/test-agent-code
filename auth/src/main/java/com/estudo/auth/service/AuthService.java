@@ -7,6 +7,8 @@ import io.jsonwebtoken.Claims;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /** Regras de auth do auth-service: registro/login/refresh/getMe (bcrypt + JWT). */
 @Service
 public class AuthService {
@@ -90,6 +92,16 @@ public class AuthService {
         return userRepository.findById(userId)
                 .map(u -> new Me(u.getId(), u.getEmail(), u.getRole()))
                 .orElseThrow(() -> new IllegalArgumentException("usuario nao encontrado"));
+    }
+
+    public record UserSummary(long id, String email, String role) {
+    }
+
+    /** Listagem de usuarios para a area admin (Fase 9 / task 01). */
+    public List<UserSummary> listUsers() {
+        return userRepository.findAll().stream()
+                .map(u -> new UserSummary(u.getId(), u.getEmail(), u.getRole()))
+                .toList();
     }
 
     private Tokens issueTokens(User user) {

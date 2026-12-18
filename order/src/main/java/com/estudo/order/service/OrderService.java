@@ -198,6 +198,14 @@ public class OrderService {
         return orderRepository.findByUserId(userId).stream().map(this::toView).toList();
     }
 
+    /** Todos os pedidos, sem filtro por usuario (area admin — Fase 9 / task 01). */
+    public List<OrderView> listAll() {
+        return orderRepository.findAll().stream().map(order -> {
+            order.setItems(orderItemRepository.findByOrderId(order.getId()));
+            return toView(order);
+        }).toList();
+    }
+
     /** pending -> confirmed (uso direto/gRPC; a saga usa o mesmo caminho). */
     @Transactional
     public OrderView confirm(long orderId) {

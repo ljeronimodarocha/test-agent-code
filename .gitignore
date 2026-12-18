@@ -23,6 +23,14 @@ e2e/test-results/
 e2e/playwright-report/
 e2e/.playwright/
 
+# UI front-end (Fase 9 / task 02)
+ui/node_modules/
+ui/dist/
+
 # Harness da stack (Fase 8 / Task 02)
 e2e/harness/.port-forward.pid
 e2e/harness/.port-forward.log
+
+# Port-forward da UI (Fase 9 / Task 06)
+e2e/harness/.ui-port-forward.pid
+e2e/harness/.ui-port-forward.log

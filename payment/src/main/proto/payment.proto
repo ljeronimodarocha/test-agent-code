@@ -12,6 +12,7 @@ service PaymentService {
   rpc Charge (ChargeRequest) returns (ChargeResponse);
   rpc GetPayment (GetPaymentRequest) returns (GetPaymentResponse);
   rpc Refund (RefundRequest) returns (RefundResponse);
+  rpc ListPayments (ListPaymentsRequest) returns (ListPaymentsResponse); // Fase 9: area admin
 }
 
 message Payment {
@@ -47,4 +48,11 @@ message RefundRequest {
 
 message RefundResponse {
   Payment payment = 1;
+}
+
+message ListPaymentsRequest {
+}
+
+message ListPaymentsResponse {
+  repeated Payment payments = 1;
 }

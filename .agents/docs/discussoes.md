@@ -231,6 +231,98 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-018 — Stack do front-end da UI (Fase 9)
+
+**Contexto:** A Fase 9 cria uma UI (front-end) para o e-commerce em microsserviços. O estudo é 100% Java backend; a stack do front-end precisava ser decidida.
+
+**Opções:**
+- (a) React + Vite + TypeScript — padrão de mercado, SPA simples, bom ecossistema para testes browser.
+- (b) Vue 3 + Vite — alternativa equivalente.
+- (c) JavaScript puro sem build (nginx estático) — mais simples, harder de escalar.
+- (d) Next.js — SSR/full-stack, pesado para uma SPA que consome gateway REST.
+
+**Status:** Fechado como **(a)** — React + Vite + TypeScript (SPA) em `ui/`. Motivo: padrão de mercado e melhor suporte aos testes browser E2E da fase. ADR-012.
+
+---
+
+## D-019 — Escopo da área admin (Fase 9)
+
+**Contexto:** "Administra tudo que já existe" — além do CRUD de produtos (já exposto), não há endpoints de usuários, todos os pedidos nem pagamentos na borda REST.
+
+**Opções:**
+- (a) Só endpoints existentes — admin gerencia apenas produtos; sem mudança no backend.
+- (b) Estender o gateway com rotas admin (`/admin/users`, `/admin/orders`, `/admin/payments`) + novos RPCs (`ListUsers`, `ListAllOrders`, `ListPayments`).
+- (c) Parcial — só algumas rotas (ex.: usuários + pedidos), pagamentos fora.
+
+**Status:** Fechado como **(b)** — estende o gateway com as 3 rotas admin + RPCs novos. Motivo: admin gerencia tudo de verdade (usuários, pedidos, pagamentos), não só produtos. ADR-013.
+
+---
+
+## D-020 — Sessão/JWT da UI: refresh no gateway vs redirect no 401 (Fase 9)
+
+**Contexto:** Access expira em 1h; refresh em 24h. O RPC `Refresh` existe no auth-service mas o gateway não expõe refresh na borda.
+
+**Opções:**
+- (a) Adicionar `POST /auth/refresh` ao gateway (chama o RPC `Refresh` existente); UI renova automaticamente antes de expirar.
+- (b) Sem mudança no backend; UI redireciona ao login quando o access expira (401).
+
+**Status:** Fechado como **(a)** — `/auth/refresh` no gateway + auto-refresh na UI (single-flight). Motivo: experiência de sessão contínua; a mudança é pequena (RPC já existe). ADR-013.
+
+---
+
+## D-021 — Runtime da UI (Fase 9)
+
+**Contexto:** Como a UI será executada/implantada.
+
+**Opções:**
+- (a) Dev server (Vite) com proxy ao gateway — simples, só dev.
+- (b) Container (nginx) + manifest k8s no cluster — produção-like, como as outras fases.
+- (c) Ambos.
+
+**Status:** Fechado como **(b)** — container nginx + `k8s/ui.yaml` no cluster kind; o dev server do Vite (proxy para 8088) permanece como ferramenta de desenvolvimento. Motivo: mesmo padrão das Fases 2–6 (deployável por serviço). ADR-014.
+
+---
+
+## D-022 — Browser E2E com Playwright (Fase 9) — reabre D-011
+
+**Contexto:** D-011 escolheu API-only (sem browser) porque não havia UI. Com a UI da Fase 9, browser E2E passa a ser possível.
+
+**Opções:**
+- (a) Browser E2E (Playwright chromium) cobrindo login → fluxo cliente → admin; reabre D-011 com novo ADR.
+- (b) Manter API-only; UI validada manualmente nesta fase; browser fica para fase futura.
+
+**Status:** Fechado como **(a)** — browser E2E na suíte `e2e/` (reusa harness + seed). Motivo: a UI existe e merece cobertura de browser. ADR-015.
+
+---
+
+## D-023 — CI: `mvn test` não gera jar (Fase 9, correção de infra)
+
+**Contexto:** O CI por serviço (`.github/workflows/ci-per-service.yml`) rodava `mvn -B -pl <servico> test` e depois `docker build` — mas o Dockerfile de cada serviço faz `COPY target/*.jar` e o jar só é gerado na fase `package`. Em checkout limpo do GitHub (sem jar prévio), o build da imagem falhava para os serviços Java alterados no PR. Isso ficou mascarado localmente porque builds manuais/`ci/pipeline.sh` deixavam jars antigos em `target/` (armadilha já registrada nas notas da task 01 da Fase 9).
+
+**Opções:**
+- (a) Trocar `test` → `package` no CI e no pipeline local (package roda os testes E gera o jar).
+- (b) Manter `test` e adicionar um step `package` separado (dupla execução da compilação).
+- (c) Mudar o Dockerfile para não depender do jar (multi-stage com `mvn package` dentro da imagem — pesado, muda o padrão das fases).
+
+**Status:** Fechado como **(a)** — `mvn -B -pl <servico> package` no workflow + `ci/pipeline.sh`. Motivo: menor mudança, mantém o padrão dos Dockerfiles (`COPY target/*.jar`) e os testes continuam rodando (package executa a fase test). Validado localmente: `mvn test` dos 4 serviços passa (BUILD SUCCESS); `docker build` sem jar falha (confirmando a causa).
+
+---
+
+## D-024 — CI: GITHUB_TOKEN sem `packages: write` (Fase 9, correção de infra)
+
+**Contexto:** No PR da Fase 9, o job `build-test-deploy` falhou no publish para o GHCR com `error from registry: installation not allowed to Create organization package`. Causa: o workflow `ci-per-service.yml` não declara `permissions:`, e o padrão do token `GITHUB_TOKEN` é somente leitura para packages — o primeiro push (que cria o pacote automaticamente) é negado. Não é preciso "registrar" a aplicação manualmente: o GHCR cria o pacote no primeiro push bem-sucedido.
+
+**Opções:**
+- (a) Declarar `permissions: {contents: read, packages: write}` no job do workflow.
+- (b) Mudar o padrão de permissões do repo/org (Settings → Actions → General) para read/write.
+- (c) Usar um PAT com `write:packages` em vez do `GITHUB_TOKEN`.
+
+**Status:** Fechado como **(a)** — permissões explícitas no workflow (menor mudança, não depende de configuração manual do repo/org, e é o padrão recomendado pela documentação do GitHub). Motivo: o pacote é criado automaticamente no primeiro push com a permissão correta.
+
+**Desfecho (validado no PR #1):** com `packages: write`, o gateway publishou com sucesso, mas auth/order/payment ainda falharam com `denied` — os 4 jobs da matrix criam os pacotes **em paralelo** e a criação simultânea correu (3 negações, 1 sucesso). Os pacotes (`estudo/auth|order|payment|gateway`) foram criados; ao **re-executar os jobs falhados** o push passou a ser *write* (pacote já existente) e os 4 jobs concluíram com **Success** (run #3, attempt #2). Lição: na primeira publicação de N pacotes distintos em paralelo, pode haver negação transitória de criação — re-executar resolve; depois são sempre writes.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

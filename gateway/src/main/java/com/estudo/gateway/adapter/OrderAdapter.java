@@ -7,6 +7,7 @@ import com.estudo.gateway.security.TokenService;
 import com.estudo.gateway.support.RestSupport;
 import com.estudo.order.grpc.OrderProto.CreateOrderRequest;
 import com.estudo.order.grpc.OrderProto.GetOrderRequest;
+import com.estudo.order.grpc.OrderProto.ListAllOrdersRequest;
 import com.estudo.order.grpc.OrderProto.ListOrdersRequest;
 import com.estudo.order.grpc.OrderProto.Order;
 import com.estudo.order.grpc.OrderServiceGrpc;
@@ -51,7 +52,8 @@ public class OrderAdapter extends AbstractRestAdapter {
         return Map.of(
                 "orders-checkout", this::checkout,
                 "orders-list", this::list,
-                "orders-get", this::get);
+                "orders-get", this::get,
+                "admin-orders", this::listAll);
     }
 
     private Mono<Void> checkout(ServerWebExchange exchange) {
@@ -106,6 +108,16 @@ public class OrderAdapter extends AbstractRestAdapter {
                 .getOrder(GetOrderRequest.newBuilder().setOrderId(orderId).build()))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(response -> support.writeJson(exchange, HttpStatus.OK, toView(response.getOrder())));
+    }
+
+    /** GET /admin/orders (Fase 9 / task 01): ListAllOrders — todos os pedidos. */
+    private Mono<Void> listAll(ServerWebExchange exchange) {
+        return grpcCall(() -> propagate(orderStub
+                .withDeadlineAfter(GrpcClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS), exchange)
+                .listAllOrders(ListAllOrdersRequest.newBuilder().build()))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(response -> support.writeJson(exchange, HttpStatus.OK,
+                        response.getOrdersList().stream().map(this::toView).toList()));
     }
 
     private com.estudo.order.grpc.OrderProto.OrderItem toOrderItem(
