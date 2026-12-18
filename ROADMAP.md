@@ -103,6 +103,7 @@ Regras de ouro do estudo:
 - Fase 7 — Refatoramento do jwt-lab (1 dia): reorganizar o módulo da Fase 0 priorizando organização, legibilidade e performance (ver `.agents/plans/fase-7-refatoramento-jwt-lab/`).
 - Fase 8 — Testes E2E com Playwright (concluída): suíte API-only contra o gateway (ver `.agents/plans/fase-8-e2e-playwright/`).
 - Fase 9 — UI Front-end (4–5 dias): SPA React+Vite+TS em `ui/` com área de cliente (catálogo, carrinho, checkout, pedidos, notificações) e área admin (produtos, usuários, pedidos, pagamentos); extensões no gateway (rotas admin + `/auth/refresh`); container nginx + k8s; browser E2E com Playwright (ver `.agents/plans/fase-9-ui-front-end/`).
+- Fase 10 — Consolidação (2–3 dias): correções pós-Fase 9 — CI (branch `master` + serviço `ui`), consistência dos docs-mestre com a arquitetura real, anti-drift de protos, logging estruturado + mapeamento de erro do bridge, ajustes rápidos da UI e teardown do harness E2E (ver `.agents/plans/fase-10-consolidacao/`).
 
 ## 6. Ordem de implementação
 1. auth-service (base do JWT)

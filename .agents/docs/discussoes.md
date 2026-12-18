@@ -323,6 +323,74 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 
 ---
 
+## D-025 — Orquestração do checkout: docs dizem cart→order; realidade é gateway (Fase 10)
+
+**Contexto:** A revisão do projeto (pós-Fase 9) apontou deriva entre `ARCHITECTURE.md`
+§5.3 ("cart-service chama order-service via gRPC") e a implementação: o **gateway**
+orquestra o checkout (`OrderAdapter.checkout`: GetCart → CreateOrder → ClearCart só se
+CONFIRMED), e o RPC `Checkout` do cart-service é um **stub**
+(`CartService.java:77-79` — "Stub até a task 02... o checkout será orquestrado pelo
+order-service"). Na prática, a orquestração ficou no gateway (espelhando o monólito) e
+a saga continua no order-service (ADR-006 intacta).
+
+**Opções:**
+- (a) Implementar o checkout no cart-service (cart chama order via gRPC) — fiel ao doc,
+  mas mexe em superfície já testada (E2E) e amplia o escopo da Fase 9.
+- (b) **Docs refletem a realidade** (gateway orquestra); o `Checkout` do cart permanece
+  stub como superfície didática.
+
+**Status:** Fechado como **(b)** — alinhamento documental (regra 5 do `AGENTS.md`), não
+mudança de arquitetura. A saga pedido→pagamento continua no order-service (D-002/ADR-006
+intactos). Refletido em `ARCHITECTURE.md` §5 (Fase 10 / Task 02). Reabrir só com novo ADR.
+
+---
+
+## D-026 — Convenção de registry: manifests `:local` vs `estudo-registry:5000` vs GHCR (Fase 10)
+
+**Contexto:** Coexistem três convenções de imagem: (1) manifests k8s pinam
+`estudo/<svc>:local` (baseline via `kind load`); (2) o pipeline local
+(`ci/pipeline.sh`) publica em `estudo-registry:5000` e faz `kubectl set image`;
+(3) o CI (GitHub) publica em `ghcr.io/<owner>/estudo/<svc>:<sha>`. A tag `:local` fica em
+cache no node do kind e não é re-puxada (armadilha registrada nas notas da Fase 9), e
+`kubectl apply -f k8s/<svc>.yaml` reverte o deploy para o baseline `:local`.
+
+**Opções:**
+- (a) Unificar em **GHCR** (manifests + pipeline local apontam para ghcr.io) — um só
+  registry, mas o kind precisa de egress + auth para puxar (pacotes GHCR default privados).
+- (b) Unificar em **registry local** (`estudo-registry:5000`) — simples e sem auth, mas o
+  CI (runner) não alcança o kind local; o publish GHCR vira só artefato.
+- (c) **Manter os três** com papéis claros (manifests=baseline local, pipeline=dev,
+  CI=artefato+deploy documentado) e documentar a armadilha do `:local`.
+
+**Status:** **Aberto.** Tendência: (c) nesta fase (documentar, não unificar) — unificar
+exige decisão de infra (auth do kind para GHCR) e merece um plano próprio. Registrado
+para a Fase 10 sem implementação (regra 7).
+
+---
+
+## D-027 — Outbox da saga: `order.created` publicado antes do commit (Fase 10)
+
+**Contexto:** `OrderService.create` é `@Transactional` e publica o evento `order.created`
+(`eventPublisher.publishCreated`) **antes do commit** da transação DB. Sem outbox, um
+rollback posterior pode gerar **evento fantasma** (evento publicado, pedido não
+persistido) ou **evento perdido** (commit falhou após publicação). Além disso, a saga
+(ReserveStock + Charge, 2–3s por chamada com retries) roda dentro da transação aberta.
+
+**Opções:**
+- (a) **Outbox pattern**: persistir eventos numa tabela `order_events` na mesma
+  transação e um relay publica após o commit (atômico, padrão de mercado).
+- (b) **Publicar pós-commit**: usar `TransactionSynchronization`/`@TransactionalEventListener`
+  para publicar só no commit (mais simples, mas sem garantia de entrega se o processo
+  morrer entre commit e publish).
+- (c) **Aceitar como risco didático**: o estudo já compensa com idempotência
+  (`order-<id>`) e E2E; documentar o risco e não mudar.
+
+**Status:** **Aberto.** Tendência: registrar e **não implementar nesta fase** (mudança
+arquitetural maior, merece ADR próprio e validação). A opção (a) é a correta para
+produção; (b) é o meio-termo; (c) é aceitável para o estudo. Decidir em fase dedicada.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

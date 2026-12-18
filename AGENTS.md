@@ -108,15 +108,24 @@ test-agent-code/
         │       ├── 04-e2e-fluxo-feliz.md
         │       ├── 05-e2e-falha-e-idempotencia.md
         │       └── 06-e2e-auth-autorizacao.md
-        └── fase-9-ui-front-end/
+        ├── fase-9-ui-front-end/
+        │   ├── plano.md
+        │   └── tasks/
+        │       ├── 01-extensoes-backend.md
+        │       ├── 02-scaffold-ui.md
+        │       ├── 03-area-cliente.md
+        │       ├── 04-area-admin.md
+        │       ├── 05-container-k8s.md
+        │       └── 06-e2e-browser.md
+        └── fase-10-consolidacao/
             ├── plano.md
             └── tasks/
-                ├── 01-extensoes-backend.md
-                ├── 02-scaffold-ui.md
-                ├── 03-area-cliente.md
-                ├── 04-area-admin.md
-                ├── 05-container-k8s.md
-                └── 06-e2e-browser.md
+                ├── 01-ci-branch-e-ui.md
+                ├── 02-consistencia-docs.md
+                ├── 03-check-protos.md
+                ├── 04-logging-e-bridge.md
+                ├── 05-ui-quick-fixes.md
+                └── 06-e2e-harness.md
 ```
 
 ## 4. Regras de trabalho (para agentes)
