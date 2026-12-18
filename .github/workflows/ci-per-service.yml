@@ -3,13 +3,14 @@
 # servicos afetados (dorny/paths-filter) e um job em matrix roda, PARA CADA
 # servico afetado: build + teste -> imagem -> publica no registry -> deploy
 # isolado no Kubernetes. Mudanca em <servico>/... so dispara esse servico;
-# mudanca em pom.xml (config compartilhada) dispara todos (pom.xml esta em cada
-# filtro). Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
+# mudanca em pom.xml (config compartilhada) dispara os servicos Java (pom.xml
+# esta em cada filtro). `ui` e Node (nao Maven) e dispara so com `ui/**`.
+# Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
 name: ci-per-service
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
 
 jobs:
@@ -44,6 +45,8 @@ jobs:
             gateway:
               - 'gateway/**'
               - 'pom.xml'
+            ui:
+              - 'ui/**'
 
   build-test-deploy:
     needs: detect
@@ -63,18 +66,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - if: ${{ matrix.service != 'ui' }}
+        uses: actions/setup-java@v4
         with:
           java-version: "21"
           distribution: temurin
           cache: maven
+      - if: ${{ matrix.service == 'ui' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
 
       # 1) build + teste do servico (modulo standalone; sem deps inter-modulo).
-      #    `package` (nao `test`): alem de rodar os testes, gera o jar em
-      #    target/ — o Dockerfile do servico faz COPY target/*.jar e sem o jar
-      #    o build da imagem falha em checkout limpo (CI).
+      #    Java: `package` (nao `test`) gera o jar em target/ — o Dockerfile faz
+      #    COPY target/*.jar e sem o jar o build da imagem falha em checkout limpo.
+      #    ui: Node (npm ci + build); nao e modulo Maven.
       - name: Build + test
-        run: mvn -B -pl "${{ matrix.service }}" package
+        run: |
+          if [ "${{ matrix.service }}" = "ui" ]; then
+            cd ui && npm ci && npm run build
+          else
+            mvn -B -pl "${{ matrix.service }}" package
+          fi
 
       # 2) imagem docker do servico.
       - name: Build image
@@ -88,11 +103,19 @@ jobs:
           docker push "ghcr.io/${{ github.repository_owner }}/estudo/${{ matrix.service }}:${{ github.sha }}"
 
       # 4) deploy isolado no Kubernetes (so o deployment do servico).
+      #    Gate: push em master. O passo nao e codigo morto, mas o repo de estudo
+      #    usa kind local (inacessivel do runner) — por isso, sem o secret
+      #    KUBECONFIG configurado, o deploy e pulado (exit 0) e o CI em master nao
+      #    quebra. Deploy real e via ci/pipeline.sh (D-026).
       - name: Deploy (isolated)
-        if: ${{ github.ref == 'refs/heads/main' }}
+        if: ${{ github.ref == 'refs/heads/master' }}
         env:
           KUBECONFIG_DATA: ${{ secrets.KUBECONFIG }}
         run: |
+          if [ -z "${KUBECONFIG_DATA}" ]; then
+            echo "[deploy] secret KUBECONFIG ausente — pulando deploy (kind local e inacessivel do runner; ver D-026)."
+            exit 0
+          fi
           echo "$KUBECONFIG_DATA" > kubeconfig.yaml
           export KUBECONFIG=kubeconfig.yaml
           kubectl -n estudo set image "deployment/${{ matrix.service }}" \

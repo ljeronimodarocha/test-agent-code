@@ -16,7 +16,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SERVICES=(auth catalog cart order payment notification gateway)
+SERVICES=(auth catalog cart order payment notification gateway ui)
 
 is_service() {
   local x="$1" s
@@ -53,11 +53,13 @@ map_file() {
   local top="${f%%/*}"
 
   # Proto (duplicado por modulo): dono + consumidores (toda copia do mesmo nome).
+  # Usa `if` (nao `[[ ]] && add`) para nao abortar com `set -e` quando um servico
+  # nao tem a copia (o `&&` curto-circuitava e derrubava o script).
   if [[ "$f" == */src/main/proto/*.proto ]]; then
-    local proto base s
+    local proto s
     proto="$(basename "$f")"
     for s in "${SERVICES[@]}"; do
-      [[ -f "$ROOT/$s/src/main/proto/$proto" ]] && add "$s"
+      if [[ -f "$ROOT/$s/src/main/proto/$proto" ]]; then add "$s"; fi
     done
     return
   fi
@@ -68,9 +70,11 @@ map_file() {
     return
   fi
 
-  # pom.xml raiz = config compartilhada -> todos os servicos.
+  # pom.xml raiz = config compartilhada -> todos os servicos de negocio.
+  # ui nao usa Maven (Node), entao nao e disparado por pom.xml (alinhado ao
+  # paths-filter do CI, onde `ui` so dispara com `ui/**`).
   if [[ "$f" == "pom.xml" ]]; then
-    for s in "${SERVICES[@]}"; do add "$s"; done
+    for s in "${SERVICES[@]}"; do [[ "$s" == "ui" ]] || add "$s"; done
     return
   fi
 

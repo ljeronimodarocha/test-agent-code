@@ -20,7 +20,7 @@ cd "$ROOT"
 [[ -f .tools/env.sh ]] && source .tools/env.sh
 export PATH="$ROOT/.tools/bin:$PATH"
 
-SERVICES=(auth catalog cart order payment notification gateway)
+SERVICES=(auth catalog cart order payment notification gateway ui)
 mgmt_port() {
   case "$1" in
     auth) echo 8090 ;;
@@ -30,7 +30,14 @@ mgmt_port() {
     payment) echo 8094 ;;
     notification) echo 8095 ;;
     gateway) echo 8088 ;;
+    ui) echo 80 ;;
     *) echo "" ;;
+  esac
+}
+health_path() {
+  case "$1" in
+    ui) echo "/" ;;
+    *) echo "/actuator/health" ;;
   esac
 }
 
@@ -50,10 +57,15 @@ if ! curl -sf "http://localhost:5000/v2/_catalog" >/dev/null 2>&1; then
   sleep 2
 fi
 
-echo "[1/5] build + teste + jar (mvn -pl ${svc} package)"
-# `package` (nao `test`): roda os testes E gera o jar — o Dockerfile do servico
-# faz COPY target/*.jar; sem o jar o build da imagem falha (jar velho/ausente).
-mvn -q -pl "${svc}" package
+echo "[1/5] build + teste ${svc}"
+# Java: `package` (nao `test`) roda os testes E gera o jar — o Dockerfile faz
+# COPY target/*.jar; sem o jar o build da imagem falha (jar velho/ausente).
+# ui: Node (npm ci + build); nao e modulo Maven.
+if [[ "${svc}" == "ui" ]]; then
+  (cd ui && npm ci && npm run build)
+else
+  mvn -q -pl "${svc}" package
+fi
 
 echo "[2/5] imagem docker (${IMAGE})"
 docker build -q -t "${IMAGE}" "${svc}/"
@@ -68,9 +80,10 @@ kubectl -n estudo rollout status "deployment/${svc}" --timeout=120s
 
 echo "[5/5] health do ${svc}"
 port="$(mgmt_port "${svc}")"
+hpath="$(health_path "${svc}")"
 pod="$(kubectl -n estudo get pods -l "app=${svc}" -o jsonpath='{.items[0].metadata.name}')"
 if [[ -n "$pod" && -n "$port" ]]; then
-  code="$(kubectl -n estudo exec "$pod" -- sh -c "curl -s -o /dev/null -w '%{http_code}' http://localhost:${port}/actuator/health" 2>/dev/null || echo 000)"
+  code="$(kubectl -n estudo exec "$pod" -- sh -c "curl -s -o /dev/null -w '%{http_code}' http://localhost:${port}${hpath}" 2>/dev/null || echo 000)"
   echo "[pipeline] health ${svc}: HTTP ${code}"
 fi
 

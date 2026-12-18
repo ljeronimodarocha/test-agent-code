@@ -72,7 +72,7 @@ implementadas nesta fase (regra 7).
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [CI: branch master + serviço ui](tasks/01-ci-branch-e-ui.md) | — | pendente |
+| 01 | [CI: branch master + serviço ui](tasks/01-ci-branch-e-ui.md) | — | concluída |
 | 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | 01 | pendente |
 | 03 | [Anti-drift de protos](tasks/03-check-protos.md) | — | pendente |
 | 04 | [Logging estruturado + mapeamento de erro do bridge](tasks/04-logging-e-bridge.md) | — | pendente |

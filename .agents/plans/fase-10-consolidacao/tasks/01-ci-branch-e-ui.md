@@ -1,7 +1,7 @@
 # Task 01 — CI: branch master + serviço ui
 
 **Plano:** `.agents/plans/fase-10-consolidacao/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** —
 
 ## Objetivo
@@ -25,15 +25,37 @@ e passar a **incluir o serviço `ui`** na detecção/matrix/pipeline local.
 
 ## Critérios de aceitação
 
-- [ ] Workflow-alvo e gate de deploy apontam para `master` (não `main`).
-- [ ] `ui` está em `paths-filter` da matriz e no job `build-test-deploy` (com build Node, não Maven).
-- [ ] `ci/pipeline.sh` e `ci/affected-services.sh` reconhecem `ui`.
-- [ ] YAML do workflow parseia e scripts passam `bash -n`.
-- [ ] Questão "E2E no CI" registrada nas Notas (não viável em runner sem kind; fora do escopo).
+- [x] Workflow-alvo e gate de deploy apontam para `master` (não `main`).
+- [x] `ui` está em `paths-filter` da matriz e no job `build-test-deploy` (com build Node, não Maven).
+- [x] `ci/pipeline.sh` e `ci/affected-services.sh` reconhecem `ui`.
+- [x] YAML do workflow parseia e scripts passam `bash -n`.
+- [x] Questão "E2E no CI" registrada nas Notas (não viável em runner sem kind; fora do escopo).
 
 ## Notas
 
+**Evidências (validado):**
+- `.github/workflows/ci-per-service.yml`: `push.branches=[master]` (l.12); gate de deploy
+  `refs/heads/master` (l.111); filter `ui: 'ui/**'` (l.47-48); `setup-java` condicionado a
+  `!= 'ui'` e `setup-node@v4` (node 20, cache npm) a `== 'ui'`; step "Build + test" com
+  branch `ui` → `cd ui && npm ci && npm run build`, senão `mvn -B -pl <svc> package`.
+- Deploy: sem o secret `KUBECONFIG`, o passo imprime skip e `exit 0` (não quebra o CI em
+  master; kind local é inacessível do runner). Com o secret, roda `kubectl set image` +
+  `rollout status`. Container `ui` confirmado em `k8s/ui.yaml` (l.19).
+- `ci/pipeline.sh`: `SERVICES` += `ui`; build condicional (Node p/ ui); `mgmt_port ui=80` +
+  `health_path ui="/"` (nginx serve `/`, não `/actuator/health`).
+- `ci/affected-services.sh`: `SERVICES` += `ui`; `ui/**` → `ui`; fan-out de `pom.xml`
+  exclui `ui` (alinhado ao CI, onde `ui` não dispara com pom.xml).
+- Validação: `yaml.safe_load` OK; `bash -n` OK; mapeamentos conferidos —
+  `ui/src/App.tsx`→`ui`; `pom.xml`→7 serviços Java (sem ui);
+  `catalog/.../catalog.proto`→`cart catalog gateway order` (dono+consumidores, sem ui).
+
+**Fix incidental (bug pré-existente, corrigido):** o fan-out de proto em
+`affected-services.sh` usava `[[ -f … ]] && add "$s"`, que com `set -euo pipefail`
+**abortava o script** quando o primeiro serviço da lista não tinha a cópia (ex.: `auth`
+não tem `catalog.proto`). Trocado por `if [[ -f … ]]; then add; fi`. Bug não relacionado a
+`ui`/branch, mas estava no arquivo editado e quebrava o mapeamento de proto — corrigido.
+
 - O leg de deploy (`kubectl set image` com `secrets.KUBECONFIG` para kind local) continua
-  sendo limitado: um runner `ubuntu-latest` não alcança um kind local. Manter o gate em
-  `master` (coerência), mas documentar que o deploy real é local (`ci/pipeline.sh`).
+  limitado: um runner `ubuntu-latest` não alcança um kind local. Gate em `master`
+  (coerência) + skip sem secret; deploy real é local (`ci/pipeline.sh`). Ver D-026.
 - E2E no CI: requer cluster kind no runner — registrado como questão aberta, não implementado.
