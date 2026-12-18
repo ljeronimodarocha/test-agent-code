@@ -1,7 +1,7 @@
 # Task 02 — Consistência dos docs-mestre
 
 **Plano:** `.agents/plans/fase-10-consolidacao/plano.md`
-**Status:** em-andamento
+**Status:** concluída
 **Dependências:** 01
 
 ## Objetivo
@@ -32,13 +32,27 @@ identificada na revisão.
 
 ## Critérios de aceitação
 
-- [ ] `README.md` descreve E2E (api + browser) e a `ui/`.
-- [ ] `ROADMAP.md` §5 marca Fase 9 concluída e declara Fase 10; §4/§7 coerentes com compose infra-only.
-- [ ] `ARCHITECTURE.md` §5 descreve checkout no gateway; §3 ordem de payment=Charge síncrono; nota sobre `GetMe`.
-- [ ] `visao-geral.md` roteiro cobre Fases 0–10.
-- [ ] Nenhuma decisão fechada é reaberta (D-025 é alinhamento documental, não mudança de arquitetura).
+- [x] `README.md` descreve E2E (api + browser) e a `ui/`.
+- [x] `ROADMAP.md` §5 marca Fase 9 concluída e declara Fase 10; §4/§7 coerentes com compose infra-only.
+- [x] `ARCHITECTURE.md` §5 descreve checkout no gateway; §3 ordem de payment=Charge síncrono; nota sobre `GetMe`.
+- [x] `visao-geral.md` roteiro cobre Fases 0–10.
+- [x] Nenhuma decisão fechada é reaberta (D-025 é alinhamento documental, não mudança de arquitetura).
 
 ## Notas
 
-- D-025 (checkout no gateway) já registrado em `discussoes.md` — esta task só reflete no doc.
-- Não reabrir D-002/ADR-006 (saga no order-service permanece).
+**Evidências (validado por grep nos 4 docs):**
+- `README.md`: seção "UI front-end (Fase 9)"; E2E agora cita os dois projetos (`api` +
+  `ui-browser`) e não mais "API-only"; nova seção "Fluxo de trabalho" (branch por fase + MR,
+  regra 9 / ADR-011).
+- `ROADMAP.md`: §4 compose = infra (RabbitMQ + bancos + Redis), apps no k8s (kind);
+  §5 Fase 9 marcada "(concluída)" e Fase 10 declarada; §7 critérios reescritos
+  (infra no compose, apps no k8s, escala por réplicas).
+- `ARCHITECTURE.md`: §3 order-service = "Charge síncrono gRPC (idempotente), não consome
+  evento"; nota sobre `GetMe` sem rota `/me` + checkout no gateway; §4 compose infra-only;
+  §5 passo 3 = gateway orquestra (GetCart → CreateOrder → ClearCart), `Checkout` do cart é
+  stub (D-025).
+- `visao-geral.md`: roteiro inclui Fases 7–10; escopo reflete k8s/CI/observabilidade
+  (Fase 6) e UI (Fase 9) como implementados.
+- Confirmações de código: `GetMe` não tem rota no gateway (`GatewayConfig` sem `/me`);
+  checkout orquestrado por `orders-checkout`/OrderAdapter. D-025 já registrado em
+  `discussoes.md` — nenhuma decisão fechada reaberta (D-002/ADR-006 intactos).

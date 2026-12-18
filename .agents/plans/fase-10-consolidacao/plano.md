@@ -55,7 +55,7 @@ implementadas nesta fase (regra 7).
 
 - [ ] CI dispara em pushes para `master` e o job de deploy não é código morto (gate coerente com o default do repo).
 - [ ] `ui` está presente em `paths-filter`, matrix, `ci/pipeline.sh` e `ci/affected-services.sh`.
-- [ ] `README.md`, `ROADMAP.md`, `ARCHITECTURE.md` e `visao-geral.md` descrevem a arquitetura real (checkout no gateway, compose infra-only, Fase 9 concluída, Fase 10 declarada).
+- [x] `README.md`, `ROADMAP.md`, `ARCHITECTURE.md` e `visao-geral.md` descrevem a arquitetura real (checkout no gateway, compose infra-only, Fase 9 concluída, Fase 10 declarada).
 - [x] `ci/check-protos.sh` detecta drift de protos e passa no estado atual (após alinhar `monolith/` e `order/payment.proto` se necessário).
 - [ ] Nenhum `System.out.println` em código de serviço (payment/notification/order/cart); `FAILED_PRECONDITION` mapeia para 422 no gateway.
 - [ ] `ui/` builda com `.dockerignore`; tem rota 404 e `ProductPage` acessível do catálogo.
@@ -73,7 +73,7 @@ implementadas nesta fase (regra 7).
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [CI: branch master + serviço ui](tasks/01-ci-branch-e-ui.md) | — | concluída |
-| 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | 01 | pendente |
+| 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | 01 | concluída |
 | 03 | [Anti-drift de protos](tasks/03-check-protos.md) | — | concluída |
 | 04 | [Logging estruturado + mapeamento de erro do bridge](tasks/04-logging-e-bridge.md) | — | pendente |
 | 05 | [Ajustes rápidos da UI](tasks/05-ui-quick-fixes.md) | — | pendente |
