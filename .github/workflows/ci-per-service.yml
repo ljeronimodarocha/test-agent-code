@@ -48,6 +48,17 @@ jobs:
             ui:
               - 'ui/**'
 
+  # Anti-drift de protos (Fase 10 / Task 03): protos sao duplicados por modulo
+  # (cada servico e dono; gateway/monolith/order/cart mantem copias). Compara
+  # cada copia x original e falha se divergirem. Roda em todo push/PR (barato,
+  # sem matrix) — drift de contrato nao pode esperar o filtro de paths.
+  check-protos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar protos (copias x originais)
+        run: bash ci/check-protos.sh
+
   build-test-deploy:
     needs: detect
     if: ${{ needs.detect.outputs.services != '[]' && needs.detect.outputs.services != '' }}

@@ -1,7 +1,7 @@
 # Task 02 — Consistência dos docs-mestre
 
 **Plano:** `.agents/plans/fase-10-consolidacao/plano.md`
-**Status:** pendente
+**Status:** em-andamento
 **Dependências:** 01
 
 ## Objetivo
