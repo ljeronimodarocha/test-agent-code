@@ -104,6 +104,7 @@ Regras de ouro do estudo:
 - Fase 8 — Testes E2E com Playwright (concluída): suíte API-only contra o gateway (ver `.agents/plans/fase-8-e2e-playwright/`).
 - Fase 9 — UI Front-end (concluída, 4–5 dias): SPA React+Vite+TS em `ui/` com área de cliente (catálogo, carrinho, checkout, pedidos, notificações) e área admin (produtos, usuários, pedidos, pagamentos); extensões no gateway (rotas admin + `/auth/refresh`); container nginx + k8s; browser E2E com Playwright (ver `.agents/plans/fase-9-ui-front-end/`).
 - Fase 10 — Consolidação (concluída, 2–3 dias): correções pós-Fase 9 — CI (branch `master` + serviço `ui`), consistência dos docs-mestre com a arquitetura real, anti-drift de protos, logging estruturado + mapeamento de erro do bridge, ajustes rápidos da UI e teardown do harness E2E (ver `.agents/plans/fase-10-consolidacao/`).
+- Fase 11 — Endurecimento pós-consolidação (em planejamento, 1–2 semanas): corretividade (saga publica eventos pós-commit — fecha D-027; estoque atômico no catalog sem oversell; checkout do gateway best-effort no clearCart; monólito preserva código de erro gRPC; sleep do payment fora da transação), segredos via env (`${JWT_SECRET:...}`), probes/CPU/securityContext no k8s, testes unitários dos 5 serviços críticos + contratos estendidos (cart→catalog, gateway→6 serviços), flakiness do E2E (D-028), higiene de CI (lint/secret scan/timeouts/concurrency), registry canônico (fecha D-026) (ver `.agents/plans/fase-11-endurecimento-pos-consolidacao/`).
 
 ## 6. Ordem de implementação
 1. auth-service (base do JWT)

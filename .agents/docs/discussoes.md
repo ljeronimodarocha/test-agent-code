@@ -394,6 +394,118 @@ persistido) ou **evento perdido** (commit falhou após publicação). Além diss
 arquitetural maior, merece ADR próprio e validação). A opção (a) é a correta para
 produção; (b) é o meio-termo; (c) é aceitável para o estudo. Decidir em fase dedicada.
 
+> **Atualização (Fase 11):** esta questão entra no escopo da Fase 11 (task 03) — a
+> tendência é a opção (b) `@TransactionalEventListener(AFTER_COMMIT)` como meio-termo
+> didático; a opção (a) outbox (tabela `order_events` já existe) fica para uma fase
+> futura de produção. Fecha com ADR na task 03.
+
+---
+
+## D-028 — Retry em `DEADLINE_EXCEEDED` no `GrpcRetry` (Fase 11)
+
+**Contexto:** a flakiness do E2E é mascarada com sleeps fixos (retry de checkout 3s×8/12)
+e não corrigida na raiz: restarts do payment deixam o canal gRPC order→payment instável →
+`DEADLINE_EXCEEDED waiting_for_connection` → o `GrpcRetry` (`order/.../grpc/GrpcRetry.java:19-21,41-51`)
+**só retenta `UNAVAILABLE`** (decisão intencional, comentada) → a saga cancela → 500.
+Cada tentativa falhada cria pedido CANCELLED (carrinho preservado).
+
+**Opções:**
+- (a) **Retry em `DEADLINE_EXCEEDED`** para operações idempotentes — `Charge` já é
+  doubly-safe pela idempotency key (ADR-007/D-003); reabre a decisão comentada no código.
+- (b) Manter só `UNAVAILABLE` e corrigir a flakiness via `expect.poll` + `retries: 1` no
+  Playwright (sem mudar a semântica do retry).
+- (c) Híbrido — retry em DEADLINE só para mutações idempotentes (Charge), não para leitura.
+
+**Status:** **Aberto.** Tendência: (a) para Charge (task 12 da Fase 11). Reabrir só com
+novo ADR.
+
+---
+
+## D-029 — Monólito no escopo do CI / `affected-services` (Fase 11)
+
+**Contexto:** `ci/affected-services.sh:19` — `SERVICES=(auth catalog cart order payment
+notification gateway ui)`; o **monólito está ausente**. Mudanças em código Java do
+monólito não disparam nenhum job (só os protos duplicados disparam o dono). O monólito
+também não tem testes.
+
+**Opções:**
+- (a) Adicionar o monólito à matrix/pipeline (escopo ativo — ele é superfície didática
+  da "dor" registrada no D-008).
+- (b) Tratar como **arquivado/referência** (registrar que não entra no CI; a extração
+  das Fases 2–3 já o desmontou parcialmente).
+- (c) Registrar sem decidir agora.
+
+**Status:** **Aberto.** Tendência: decidir na task 13 da Fase 11. Reabrir só com novo ADR.
+
+---
+
+## D-030 — E2E no CI (Fase 11)
+
+**Contexto:** a suíte Playwright (`e2e/`, 8 specs api+ui) não roda em nenhum job do CI —
+o único workflow (`ci-per-service.yml`) faz build+test Java e build da UI. O harness exige
+cluster **kind** (manual: `e2e/harness/stack.sh`); um runner `ubuntu-latest` não alcança o
+kind local (já registrado nas notas da task 01 da Fase 10).
+
+**Opções:**
+- (a) Job **noturno** com kind dentro do runner (cria cluster no runner, roda a suíte) —
+  mais fiel, porém pesado (kind + port-forwards + cleanup no runner).
+- (b) Manter **local-only** + documentar por quê não (custo do kind no runner).
+- (c) Híbrido — subset que não exige kind (improvável: o gateway vive no cluster).
+
+**Status:** **Aberto.** Tendência: (b) registrar (task 13 da Fase 11). Reabrir só com novo ADR.
+
+---
+
+## D-031 — NetworkPolicy / PDB / HPA no k8s (Fase 11)
+
+**Contexto:** grep confirma ausências em `k8s/`: `replicas: 1` em tudo (24 ocorrências),
+nenhum NetworkPolicy/PDB/HPA/Ingress; nenhum `securityContext` (runAsNonRoot); resources
+só memória (sem CPU → QoS Burstable cego para eviction/scheduling).
+
+**Opções:**
+- (a) Implementar **CPU requests/limits** + `securityContext` + NetworkPolicy (isolar o
+  namespace `estudo`) — produção-like mínimo.
+- (b) Registrar como **conscious gap** (estudo não exige orquestração avançada — D-010
+  já escolheu kind sem Helm).
+- (c) HPA no catalog (critério "escalar só o catalog" do ROADMAP §7 verificado só local).
+
+**Status:** **Aberto.** Tendência: (a) para CPU+securityContext na task 09; NetworkPolicy/
+HPA/PDB conforme custo/benefício registrado. Reabrir só com novo ADR.
+
+---
+
+## D-032 — Tokens da UI em `localStorage` (XSS) + CSP (Fase 11)
+
+**Contexto:** access **e refresh** em `localStorage` (`ui/src/api/client.ts:22-23,37-42`);
+qualquer script injetado lê ambos. Não há CSP no `nginx.conf` nem no `index.html`.
+
+**Opções:**
+- (a) Registrar o trade-off + adicionar **CSP via nginx** (mínimo) + security headers.
+- (b) Cookie **httpOnly** para o refresh (elimina leitura do refresh por XSS; o access
+  continua em JS para o header Authorization).
+- (c) Nada (aceitar o risco didático).
+
+**Status:** **Aberto.** Tendência: (a) na task 07 da Fase 11; (b) fica para fase futura.
+Reabrir só com novo ADR.
+
+---
+
+## D-033 — Secrets plaintext no repo (Fase 11)
+
+**Contexto:** secrets commitados em plaintext — `k8s/01-secret.yaml:10-15` (jwt-secret,
+db-user/pass, rabbitmq-user/pass), `docker-compose.yml` (`estudo/estudo` em todos os
+bancos/broker), Grafana `admin`/`admin` (`k8s/30-observabilidade.yaml:249-250`), defaults
+nos `application.properties` de todos os serviços. É escolha didática consciente (ADRs),
+mas o `jwt-secret` idêntico nos 7 serviços é o ponto frágil real.
+
+**Opções:**
+- (a) Manter como escolha didática + **documentar** (registrar aqui).
+- (b) Overlays **SOPS/kustomize** para separar dev/prod (produção-like).
+- (c) **Secret scan no CI** (gitleaks) ao menos para detectar vazamentos (task 13).
+
+**Status:** **Aberto.** Tendência: (a)+(c) — registrar e adicionar gitleaks no CI; (b) fica
+para produção. Reabrir só com novo ADR.
+
 ---
 
 ## Questões abertas (sem opção definida)
