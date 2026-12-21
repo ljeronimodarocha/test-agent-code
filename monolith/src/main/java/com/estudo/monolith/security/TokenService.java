@@ -2,6 +2,7 @@ package com.estudo.monolith.security;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -12,10 +13,15 @@ import java.util.Date;
 @Component
 public class TokenService {
 
-    private static final String SECRET = "monolito-secretario-dev-apenas-para-o-estudo-2026!";
     private static final long EXPIRATION_MS = 3_600_000; // 1h
 
-    private final SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    // Segredo com override por env (Fase 11 / task 08): jwt.secret vem do ambiente
+    // (JWT_SECRET) com fallback didatico. Antes era um String hardcoded no codigo.
+    private final SecretKey key;
+
+    public TokenService(@Value("${jwt.secret:monolito-secretario-dev-apenas-para-o-estudo-2026!}") String secret) {
+        this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
 
     public String issue(long userId, String email) {
         Date now = new Date();

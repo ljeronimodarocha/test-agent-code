@@ -513,6 +513,12 @@ mas o `jwt-secret` idêntico nos 7 serviços é o ponto frágil real.
 **Status:** **Aberto.** Tendência: (a)+(c) — registrar e adicionar gitleaks no CI; (b) fica
 para produção. Reabrir só com novo ADR.
 
+**Atualização (Fase 11 / task 08):** o "ponto frágil real" (jwt-secret idêntico nos 7
+services + monolito hardcoded no código) foi mitigado — todos os services e o monolito
+usam override por env (`${JWT_SECRET:...}` / `@Value("${jwt.secret:...}")`). Os demais
+secrets plaintext (db-user/pass, rabbitmq, Grafana admin) seguem como escolha didática
+documentada aqui; gitleaks no CI fica na task 13.
+
 ---
 
 ## D-034 — Imagem em cache no kind: tag mutável `:local` + `IfNotPresent` (descoberto na Fase 11)

@@ -32,9 +32,23 @@ public class AuthService {
         userRepository.findByEmail(email).ifPresent(u -> {
             throw new IllegalArgumentException("email ja cadastrado: " + email);
         });
-        String effectiveRole = (role == null || role.isBlank()) ? "USER" : role;
+        String effectiveRole = normalizeRole(role);
         User user = userRepository.save(new User(email, passwordEncoder.encode(password), effectiveRole));
         return new AuthResult(user.getId(), user.getEmail(), user.getRole(), issueTokens(user));
+    }
+
+    /**
+     * Whitelist de roles (Fase 11 / task 08): apenas USER|ADMIN; role vazio/invalido
+     * cai para USER. Evita que um chamador gRPC direto (porta 9090) se auto-declare
+     * com roles arbitrarios. Observacao: um chamador direto ainda pode se auto-declarar
+     * ADMIN (inerente ao registro sem gateway); o gateway define o role via auth.
+     */
+    private static String normalizeRole(String role) {
+        if (role == null || role.isBlank()) {
+            return "USER";
+        }
+        String normalized = role.trim().toUpperCase(java.util.Locale.ROOT);
+        return "USER".equals(normalized) || "ADMIN".equals(normalized) ? normalized : "USER";
     }
 
     public AuthResult login(String email, String password) {
