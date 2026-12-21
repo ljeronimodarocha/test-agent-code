@@ -487,8 +487,13 @@ qualquer script injetado lê ambos. Não há CSP no `nginx.conf` nem no `index.h
   continua em JS para o header Authorization).
 - (c) Nada (aceitar o risco didático).
 
-**Status:** **Aberto.** Tendência: (a) na task 07 da Fase 11; (b) fica para fase futura.
-Reabrir só com novo ADR.
+**Status:** **Resolvido** — opção (a) aplicada na Fase 11 / task 07: CSP via `nginx.conf`
+(`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;
+connect-src 'self'; frame-ancestors 'self'`) + security headers (X-Content-Type-Options
+nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy) + `server_tokens off`. Os tokens
+seguem em `localStorage` (risco XSS mantido — trade-off didático aceito, sem inline na
+SPA); cookie httpOnly para o refresh (opção (b)) fica para uma fase futura. Reabrir só
+com novo ADR.
 
 ---
 

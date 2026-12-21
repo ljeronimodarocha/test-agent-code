@@ -2,11 +2,12 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode
 } from "react";
-import { apiCall, decodeClaims, getTokens, setTokens } from "../api/client";
+import { apiCall, decodeClaims, getTokens, setTokens, subscribeUnauthorized } from "../api/client";
 
 export type Role = "USER" | "ADMIN";
 
@@ -43,7 +44,12 @@ function userFromTokens(accessToken: string): AuthUser | null {
   }
   const role = claims.role === "ADMIN" ? "ADMIN" : "USER";
   const email = typeof claims.email === "string" ? claims.email : "";
-  return { userId: Number(claims.sub), email, role };
+  const userId = Number(claims.sub);
+  if (Number.isNaN(userId)) {
+    // sub não numérico → sessão inválida (evita NaN silencioso; task 07).
+    return null;
+  }
+  return { userId, email, role };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -54,6 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const stored = getTokens();
     return stored ? userFromTokens(stored.accessToken) : null;
   });
+
+  // Fase 11 / task 07: quando o refresh falha (401 duplo), o client avisa via
+  // subscribeUnauthorized e aqui derrubamos a sessão de verdade — os guards
+  // (RequireAuth/RequireAdmin) re-renderizam para /login em vez de exibirem a
+  // UI "autenticada" sem tokens.
+  useEffect(() => subscribeUnauthorized(() => setUser(null)), []);
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await apiCall<AuthResultPayload>("POST", "/auth/login", {

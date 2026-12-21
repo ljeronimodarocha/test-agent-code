@@ -49,11 +49,37 @@ export function getTokens(): Tokens | null {
   return tokens;
 }
 
-/** Decodifica claims do JWT sem biblioteca (payload base64url). */
+// --- Sessao: aviso de 401 sem refresh (Fase 11 / task 07) -------------------
+// Antes, `onUnauthorized` era codigo morto (nenhum chamador passava callback):
+// quando o refresh falhava (401 duplo), os tokens eram limpos mas o estado
+// `user` do AuthContext persistia e os guards seguiam exibindo a UI
+// "autenticada" sem tokens. Aqui mantemos uma lista de ouvintes; o AuthContext
+// assina e derruba a sessao de verdade (setUser(null)).
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+/** Regista um callback chamado quando o refresh falha; devolve o unsubscribe. */
+export function subscribeUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  unauthorizedListeners.forEach((listener) => listener());
+}
+
+/** Decodifica claims do JWT sem biblioteca (payload base64url). Faz o padding
+ *  de base64 ANTES do atob (Fase 11 / task 07): payloads sem multiplo de 4
+ *  caem no catch e perdiam a sessao silenciosamente — hoje sem padding. O
+ *  padding correto e (4 - len % 4) % 4 (0, 2 ou 1 chars de "="). */
 export function decodeClaims(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split(".")[1];
-    const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const json = atob(padded);
     return JSON.parse(json);
   } catch {
     return null;
@@ -140,6 +166,7 @@ export async function apiCall<T>(
     const refreshed = await refreshTokens();
     if (!refreshed) {
       setTokens(null);
+      notifyUnauthorized(); // derruba a sessao de verdade (task 07)
       onUnauthorized?.();
       throw await parseError(response);
     }
