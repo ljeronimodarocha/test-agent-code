@@ -104,6 +104,14 @@
       <artifactId>javax.annotation-api</artifactId>
       <version>1.3.2</version>
     </dependency>
+
+    <!-- Testes de contrato (Fase 11 / task 11): JUnit 5. Servidor gRPC fake em
+         localhost + client stub do cart; sem contexto Spring nem banco. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
