@@ -40,8 +40,11 @@ public class RoutePolicies {
             Map.entry("admin-orders", RoutePolicy.ADMIN),
             Map.entry("admin-payments", RoutePolicy.ADMIN));
 
-    /** Politica de uma rota; rota desconhecida cai em AUTHENTICATED (fail-closed). */
+    /** Politica de uma rota; rota desconhecida (ou null) cai em AUTHENTICATED (fail-closed). */
     public RoutePolicy of(String routeName) {
+        if (routeName == null) {
+            return RoutePolicy.AUTHENTICATED;
+        }
         RoutePolicy policy = POLICIES.get(routeName);
         if (policy == null) {
             return RoutePolicy.AUTHENTICATED;
