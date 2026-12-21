@@ -510,6 +510,28 @@ para produção. Reabrir só com novo ADR.
 
 ---
 
+## D-034 — Imagem em cache no kind: tag mutável `:local` + `IfNotPresent` (descoberto na Fase 11)
+
+**Contexto:** durante as deploys das tasks 03/04, `ci/pipeline.sh` reportou rollout
+"success", mas os pods continuaram rodando jars **velhos** (datados de dias antes).
+Causa: o deployment usa tag mutável (`estudo-registry:5000/estudo/<svc>:local`) com
+`imagePullPolicy: IfNotPresent` — o containerd do nó kind mantém a tag em cache e o
+kubelet reutiliza a imagem antiga mesmo após `docker push` de uma imagem nova com a
+mesma tag. Afetou a validação das tasks 03 (order) e 04 (catalog): o E2E foi rodado
+contra código antigo até limpar o cache.
+
+**Opções:**
+- (a) Aceitar como caveat de dev e **documentar** (registrar aqui).
+- (b) Tag **imutável por build** (git sha/timestamp) no pipeline + manifests — o cache
+  nunca serve imagem errada (padrão de mercado).
+- (c) **Limpar o cache do nó antes do deploy** (`ctr -n k8s.io images rm` + `rollout
+  restart`) — workaround imediato usado nas tasks 03/04.
+
+**Status:** **Aberto.** Tendência: (c) como workaround local já aplicado + (b) na task 13
+(higiene de CI); (a) fica documentado. Reabrir só com novo ADR.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

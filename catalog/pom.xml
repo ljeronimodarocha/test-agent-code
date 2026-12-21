@@ -93,6 +93,14 @@
       <artifactId>javax.annotation-api</artifactId>
       <version>1.3.2</version>
     </dependency>
+
+    <!-- Testes unitarios (Fase 11 / task 04): JUnit 5 + Mockito, sem contexto
+         Spring nem banco (estoque atomico simulado via CAS em AtomicInteger). -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
