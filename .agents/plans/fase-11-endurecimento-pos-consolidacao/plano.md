@@ -64,14 +64,14 @@ com a realidade (RPCs reais, infra k8s, instruções de run).
 
 ## Critérios de sucesso da fase
 
-- [ ] Nenhum serviço publica evento antes do commit da transação (D-027 fechado com ADR).
-- [ ] Estoque do catalog não vende além do saldo sob concorrência (teste verifica).
-- [ ] Sessão da UI sincroniza com falha de refresh (`onUnauthorized` ativo).
-- [ ] 5 serviços críticos (payment, order, catalog, auth, gateway) com testes unitários verdes no CI.
-- [ ] Contratos de cart→catalog e gateway→6 serviços cobertos.
-- [ ] Docs-mestre sem deriva (RPCs reais, infra k8s, instruções de run no README).
-- [ ] CI com timeouts/concurrency/lint/secret-scan; manifestos k8s validados.
-- [ ] D-026 e D-027 fechados com ADR; D-028–D-033 resolvidos ou registrados.
+- [x] Nenhum serviço publica evento antes do commit da transação (D-027 fechado com ADR).
+- [x] Estoque do catalog não vende além do saldo sob concorrência (teste verifica).
+- [x] Sessão da UI sincroniza com falha de refresh (`onUnauthorized` ativo).
+- [x] 5 serviços críticos (payment, order, catalog, auth, gateway) com testes unitários verdes no CI.
+- [x] Contratos de cart→catalog e gateway→6 serviços cobertos.
+- [x] Docs-mestre sem deriva (RPCs reais, infra k8s, instruções de run no README).
+- [x] CI com timeouts/concurrency/lint/secret-scan; manifestos k8s validados.
+- [x] D-026 e D-027 fechados com ADR; D-028–D-033 resolvidos ou registrados.
 - [ ] MRs da Fase 10 e Fase 11 abertos/integrados (regra 9).
 
 ## Referências
@@ -86,17 +86,17 @@ com a realidade (RPCs reais, infra k8s, instruções de run).
 | # | Task | Depende de | Status |
 |---|---|---|---|
 | 01 | [Integrar a Fase 10 (MR empilhado no final)](tasks/01-integrar-fase-10.md) | 15 | pendente |
-| 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | — | pendente |
-| 03 | [Saga: publicação pós-commit (D-027)](tasks/03-saga-pos-commit.md) | — | pendente |
-| 04 | [Estoque atômico no catalog](tasks/04-estoque-atomico.md) | — | pendente |
-| 05 | [Gateway checkout + erros do monólito](tasks/05-gateway-monolith-corretividade.md) | — | pendente |
-| 06 | [Payment: sleep fora da transação + FAILED](tasks/06-payment-transacao.md) | — | pendente |
-| 07 | [UI: sessão, robustez e nginx](tasks/07-ui-sessao-nginx.md) | — | pendente |
-| 08 | [Secrets e configuração](tasks/08-secrets-config.md) | — | pendente |
-| 09 | [k8s: probes, recursos e segurança](tasks/09-k8s-probes-recursos.md) | — | pendente |
-| 10 | [Testes unitários dos serviços críticos](tasks/10-testes-unitarios.md) | 03, 04, 05, 06 | pendente |
-| 11 | [Testes de contrato estendidos](tasks/11-testes-contrato.md) | — | pendente |
-| 12 | [Flakiness do E2E (D-028)](tasks/12-e2e-flakiness.md) | 03, 05 | pendente |
-| 13 | [Higiene de CI (D-029, D-030)](tasks/13-ci-higiene.md) | — | pendente |
-| 14 | [Fechar D-026: registry canônico](tasks/14-registry-canonic.md) | — | pendente |
-| 15 | [Consolidação da fase + MRs](tasks/15-consolidacao.md) | todas | pendente |
+| 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | — | concluída |
+| 03 | [Saga: publicação pós-commit (D-027)](tasks/03-saga-pos-commit.md) | — | concluída |
+| 04 | [Estoque atômico no catalog](tasks/04-estoque-atomico.md) | — | concluída |
+| 05 | [Gateway checkout + erros do monólito](tasks/05-gateway-monolith-corretividade.md) | — | concluída |
+| 06 | [Payment: sleep fora da transação + FAILED](tasks/06-payment-transacao.md) | — | concluída |
+| 07 | [UI: sessão, robustez e nginx](tasks/07-ui-sessao-nginx.md) | — | concluída |
+| 08 | [Secrets e configuração](tasks/08-secrets-config.md) | — | concluída |
+| 09 | [k8s: probes, recursos e segurança](tasks/09-k8s-probes-recursos.md) | — | concluída |
+| 10 | [Testes unitários dos serviços críticos](tasks/10-testes-unitarios.md) | 03, 04, 05, 06 | concluída |
+| 11 | [Testes de contrato estendidos](tasks/11-testes-contrato.md) | — | concluída |
+| 12 | [Flakiness do E2E (D-028)](tasks/12-e2e-flakiness.md) | 03, 05 | concluída |
+| 13 | [Higiene de CI (D-029, D-030)](tasks/13-ci-higiene.md) | — | concluída |
+| 14 | [Fechar D-026: registry canônico](tasks/14-registry-canonic.md) | — | concluída |
+| 15 | [Consolidação da fase + MRs](tasks/15-consolidacao.md) | todas | em-andamento |

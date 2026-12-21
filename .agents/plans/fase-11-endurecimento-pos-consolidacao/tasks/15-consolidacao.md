@@ -1,7 +1,7 @@
 # Task 15 — Consolidação da fase + MRs
 
 **Plano:** `.agents/plans/fase-11-endurecimento-pos-consolidacao/plano.md`
-**Status:** pendente
+**Status:** em-andamento
 **Dependências:** todas (01–14)
 
 ## Objetivo

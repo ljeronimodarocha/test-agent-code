@@ -38,6 +38,11 @@ Ver `ARCHITECTURE.md` para o detalhe.
 - Kubernetes (kind) + CI/CD por serviço + observabilidade (Prometheus/Grafana/Jaeger) — Fase 6.
 - Testes E2E com Playwright (API-only + browser) — Fases 8 e 9.
 - UI front-end (SPA React+Vite+TS, área cliente + admin) — Fase 9.
+- Endurecimento pós-consolidação: corretividade (saga pós-commit, estoque atômico,
+  checkout best-effort, monólito preserva erro gRPC, payment fora da transação), testes
+  unitários dos 5 serviços críticos + contratos estendidos, E2E sem flakiness, higiene de
+  CI (lint/secret scan/timeouts/concurrency), k8s endurecido (probes/CPU/securityContext),
+  registry canônico — Fase 11.
 
 **Fora do escopo (na base do estudo):**
 - Notificações reais (e-mail/SMS) — apenas simuladas.
@@ -68,6 +73,6 @@ Ver `ARCHITECTURE.md` para o detalhe.
 | 8 | Testes E2E com Playwright (concluída) | — |
 | 9 | UI front-end (concluída) | 4–5 dias |
 | 10 | Consolidação (correções pós-Fase 9, concluída) | — |
-| 11 | Endurecimento pós-consolidação (em planejamento) | 1–2 semanas |
+| 11 | Endurecimento pós-consolidação (corretividade, testes, CI, k8s — concluída) | — |
 
 Detalhe em `.agents/plans/`.
