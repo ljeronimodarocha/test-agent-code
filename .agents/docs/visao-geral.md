@@ -12,7 +12,7 @@ Um estudo prático de microsserviços usando um e-commerce simplificado. O proje
 - **Banco:** Postgres por serviço (1 container por serviço) + Flyway
 - **Autenticação:** JWT validado no gateway, propagado nos metadados gRPC
 - **Notificações:** simuladas (log/console)
-- **Infra:** Docker Compose (6 serviços + RabbitMQ + gateway + bancos)
+- **Infra:** Docker Compose (infra-only: RabbitMQ + Postgres por serviço + Redis); os serviços/apps rodam no Kubernetes (kind)
 
 ## Domínio
 
@@ -38,6 +38,11 @@ Ver `ARCHITECTURE.md` para o detalhe.
 - Kubernetes (kind) + CI/CD por serviço + observabilidade (Prometheus/Grafana/Jaeger) — Fase 6.
 - Testes E2E com Playwright (API-only + browser) — Fases 8 e 9.
 - UI front-end (SPA React+Vite+TS, área cliente + admin) — Fase 9.
+- Endurecimento pós-consolidação: corretividade (saga pós-commit, estoque atômico,
+  checkout best-effort, monólito preserva erro gRPC, payment fora da transação), testes
+  unitários dos 5 serviços críticos + contratos estendidos, E2E sem flakiness, higiene de
+  CI (lint/secret scan/timeouts/concurrency), k8s endurecido (probes/CPU/securityContext),
+  registry canônico — Fase 11.
 
 **Fora do escopo (na base do estudo):**
 - Notificações reais (e-mail/SMS) — apenas simuladas.
@@ -46,11 +51,11 @@ Ver `ARCHITECTURE.md` para o detalhe.
 
 ## Critérios de sucesso
 
-- `docker compose up` sobe tudo e cada serviço responde sozinho.
+- `docker compose up` sobe a **infra** (RabbitMQ + Postgres por serviço + Redis); os serviços/apps rodam no Kubernetes (kind) e cada um responde sozinho.
 - Fluxo completo: registrar → carrinho → checkout → pagamento → notificação.
 - Falha proposital no payment → order volta a pending/cancelled (saga compensa).
-- Nenhum serviço acessa banco do vizinho (verificável no compose).
-- Escalar só o catalog (`docker compose up --scale`) sem mexer nos outros.
+- Nenhum serviço acessa banco do vizinho (verificável no compose/k8s: 1 banco por serviço).
+- Escalar só o catalog (réplicas no k8s) sem mexer nos outros.
 - gRPC com deadline configurado em todas as chamadas entre serviços.
 
 ## Roteiro (resumo)
@@ -68,5 +73,6 @@ Ver `ARCHITECTURE.md` para o detalhe.
 | 8 | Testes E2E com Playwright (concluída) | — |
 | 9 | UI front-end (concluída) | 4–5 dias |
 | 10 | Consolidação (correções pós-Fase 9, concluída) | — |
+| 11 | Endurecimento pós-consolidação (corretividade, testes, CI, k8s — concluída) | — |
 
 Detalhe em `.agents/plans/`.

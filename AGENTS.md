@@ -38,12 +38,27 @@ test-agent-code/
 ├── AGENTS.md                     # este arquivo — regras de trabalho
 ├── ROADMAP.md                    # plano mestre (fonte das decisões fechadas)
 ├── ARCHITECTURE.md               # arquitetura-alvo do estudo
+├── README.md                     # guia de entrada (build, serviços, UI, E2E, fluxo de trabalho)
+├── docker-compose.yml            # infra-only: RabbitMQ + Postgres por serviço + Redis
+├── pom.xml                       # mono-repo Maven — um módulo por serviço
+├── .gitignore
+├── .github/workflows/            # CI por serviço (ci-per-service.yml)
+├── .tools/                       # JDK/Maven/kind/kubectl locais (gitignored) + env.sh
+├── ci/                           # pipeline.sh, affected-services.sh, check-protos.sh
+├── k8s/                          # manifests: namespace, secret, infra, apps, observabilidade, ui
+├── auth/ catalog/ cart/ order/ payment/ notification/ gateway/   # serviços (módulos Maven)
+├── monolith/                     # monólito de referência (Fase 1)
+├── grpc-lab/ jwt-lab/ rabbitmq-lab/   # labs das Fundações (Fase 0)
+├── e2e/                          # testes E2E Playwright (Fases 8/9) + harness/
+├── ui/                           # SPA React+Vite+TS (Fase 9)
 └── .agents/                      # pasta padrão para arquivos que auxiliam o desenvolvimento guiado por IA
+    ├── README.md                 # índice da pasta .agents/
     ├── docs/                     # documentação, discussões e escolhas técnicas
     │   ├── README.md             # índice dos docs
     │   ├── visao-geral.md        # visão geral, escopo e critérios de sucesso
     │   ├── discussoes.md         # trade-offs, dúvidas e questões abertas
     │   └── decisoes-tecnicas.md  # ADRs — decisões fechadas
+    ├── load-tests/               # ScaleCheck.java (escala do catalog), fase-5-load-catalog.js (k6)
     └── plans/                    # um plano por fase; cada plano tem pasta tasks/
         ├── fase-0-fundacoes/
         │   ├── plano.md
@@ -117,15 +132,33 @@ test-agent-code/
         │       ├── 04-area-admin.md
         │       ├── 05-container-k8s.md
         │       └── 06-e2e-browser.md
-        └── fase-10-consolidacao/
+        ├── fase-10-consolidacao/
+        │   ├── plano.md
+        │   └── tasks/
+        │       ├── 01-ci-branch-e-ui.md
+        │       ├── 02-consistencia-docs.md
+        │       ├── 03-check-protos.md
+        │       ├── 04-logging-e-bridge.md
+        │       ├── 05-ui-quick-fixes.md
+        │       └── 06-e2e-harness.md
+        └── fase-11-endurecimento-pos-consolidacao/
             ├── plano.md
             └── tasks/
-                ├── 01-ci-branch-e-ui.md
+                ├── 01-integrar-fase-10.md
                 ├── 02-consistencia-docs.md
-                ├── 03-check-protos.md
-                ├── 04-logging-e-bridge.md
-                ├── 05-ui-quick-fixes.md
-                └── 06-e2e-harness.md
+                ├── 03-saga-pos-commit.md
+                ├── 04-estoque-atomico.md
+                ├── 05-gateway-monolith-corretividade.md
+                ├── 06-payment-transacao.md
+                ├── 07-ui-sessao-nginx.md
+                ├── 08-secrets-config.md
+                ├── 09-k8s-probes-recursos.md
+                ├── 10-testes-unitarios.md
+                ├── 11-testes-contrato.md
+                ├── 12-e2e-flakiness.md
+                ├── 13-ci-higiene.md
+                ├── 14-registry-canonic.md
+                └── 15-consolidacao.md
 ```
 
 ## 4. Regras de trabalho (para agentes)

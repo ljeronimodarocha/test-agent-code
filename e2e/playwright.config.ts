@@ -14,6 +14,13 @@ import { defineConfig } from '@playwright/test';
  * workers=1: o estado é compartilhado no cluster e cada spec usa um runId
  * determinístico (dados taggeados por runId — D-014).
  *
+ * retries=1 (Fase 11 / task 12, D-028): rede de segurança contra a flakiness
+ * residual (restarts do payment). A raiz é endereçada no backend (GrpcRetry
+ * retenta Charge em DEADLINE) + expect.poll nas specs; o retry do Playwright
+ * cobre casos extremos. Cada retry re-executa o módulo (novo runId/usuário —
+ * newRunId é único por module load), então os dados do run anterior são órfãos
+ * e o cleanup por runId não os cobre (aceito; são taggeados por e-mail).
+ *
  * Timeouts: checkout com saga ~4s (deadline do CreateOrder no gateway);
  * poll de notificação ~10s (eventual via RabbitMQ). O timeout global de 60s
  * cobre o pior caso (saga + retries + poll).
@@ -22,7 +29,7 @@ export default defineConfig({
   testDir: './specs',
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  retries: 1,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [['list']],

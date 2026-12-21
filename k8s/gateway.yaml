@@ -19,7 +19,8 @@ spec:
     spec:
       containers:
         - name: gateway
-          image: estudo/gateway:local
+          image: estudo-registry:5000/estudo/gateway:local
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8088
@@ -36,15 +37,28 @@ spec:
           resources:
             requests:
               memory: "512Mi"
+              cpu: "250m"
             limits:
               memory: "512Mi"
-          readinessProbe:
-            httpGet: {path: /actuator/health, port: http}
+              cpu: "1000m"
+          # Fase 11 / task 09: roda como nao-root (UID 1000), sem escalation.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          # Fase 11 / task 09: startupProbe cobre o boot; liveness/readiness
+          # refletem apenas o estado do processo (gateway nao tem DB proprio).
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
             initialDelaySeconds: 20
             periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
           livenessProbe:
-            httpGet: {path: /actuator/health, port: http}
-            initialDelaySeconds: 45
+            httpGet: {path: /actuator/health/liveness, port: http}
             periodSeconds: 10
 ---
 apiVersion: v1

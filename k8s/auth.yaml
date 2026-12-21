@@ -16,7 +16,8 @@ spec:
     spec:
       containers:
         - name: auth
-          image: estudo/auth:local
+          image: estudo-registry:5000/estudo/auth:local
+          imagePullPolicy: Always
           ports:
             - name: grpc
               containerPort: 9090
@@ -32,15 +33,30 @@ spec:
           resources:
             requests:
               memory: "512Mi"
+              cpu: "250m"
             limits:
               memory: "512Mi"
-          readinessProbe:
-            httpGet: {path: /actuator/health, port: mgmt}
+              cpu: "1000m"
+          # Fase 11 / task 09: roda como nao-root (UID 1000), sem escalation.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          # Fase 11 / task 09: startupProbe cobre o boot lento (Flyway/DB); os
+          # demais probes so comecam apos ele sucesso. Liveness usa o grupo
+          # liveness (livenessState — sem DB) -> nao reinicia quando o Postgres
+          # oscila; readiness usa o grupo readiness (readinessState+db).
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: mgmt}
             initialDelaySeconds: 20
             periodSeconds: 5
+            failureThreshold: 12
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: mgmt}
+            periodSeconds: 5
           livenessProbe:
-            httpGet: {path: /actuator/health, port: mgmt}
-            initialDelaySeconds: 45
+            httpGet: {path: /actuator/health/liveness, port: mgmt}
             periodSeconds: 10
 ---
 apiVersion: v1

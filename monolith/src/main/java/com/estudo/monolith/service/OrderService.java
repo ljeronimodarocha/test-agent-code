@@ -107,8 +107,8 @@ public class OrderService {
         try {
             return invocation.get();
         } catch (StatusRuntimeException e) {
-            throw new IllegalStateException(
-                    "order-service falhou: " + e.getStatus().getCode() + " " + e.getStatus().getDescription());
+            throw new GrpcServiceException(
+                    "order-service falhou: " + e.getStatus().getCode() + " " + e.getStatus().getDescription(), e);
         }
     }
 

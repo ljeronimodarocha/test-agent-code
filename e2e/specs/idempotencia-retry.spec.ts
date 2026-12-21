@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIResponse } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { createUser, userClient, adminClient, createProduct, newRunId } from '../helpers/data';
@@ -65,17 +65,23 @@ test.describe('idempotência + retry/backoff', () => {
 
     // 2. Payment UP -> checkout NOVO (novo pedido, nova key) -> CONFIRMED.
     sh('payment-down.sh', 'up');
-    // Retenta o checkout de recuperação: logo após o scale-up o payment pode
-    // ainda não estar pronto (readiness race) e o canal gRPC do order-service
-    // precisa reconectar. Cada tentativa cria um pedido novo (key order-<id>),
+    // Retenta o checkout de recuperação via expect.poll (Fase 11 / task 12,
+    // D-028): logo após o scale-up o payment pode ainda não estar pronto
+    // (readiness race) e o canal gRPC do order-service precisa reconectar. O
+    // backend já retenta Charge em DEADLINE (GrpcRetry.callIdempotent); o poll é
+    // defesa em profundidade. Cada tentativa cria um pedido novo (key order-<id>),
     // então a idempotência do pedido confirmado permanece válida (D-003/D-013).
-    let checkout2 = await client.post('/orders/checkout');
-    for (let attempt = 1; checkout2.status() !== 200 && attempt < 12; attempt += 1) {
-      await new Promise((done) => setTimeout(done, 3000));
-      checkout2 = await client.post('/orders/checkout');
-    }
-    expect(checkout2.status(), 'checkout após recuperação deve retornar 200').toBe(200);
-    const order2 = (await checkout2.json()) as { id: number; status: string };
+    let lastCheckout2: APIResponse;
+    await expect
+      .poll(
+        async () => {
+          lastCheckout2 = await client.post('/orders/checkout');
+          return lastCheckout2.status();
+        },
+        { timeout: 60_000, intervals: [3_000], message: 'checkout após recuperação deve retornar 200' },
+      )
+      .toBe(200);
+    const order2 = (await lastCheckout2!.json()) as { id: number; status: string };
     expect(order2.status).toBe('CONFIRMED');
 
     // 3. Assert de idempotência no banco (D-013).

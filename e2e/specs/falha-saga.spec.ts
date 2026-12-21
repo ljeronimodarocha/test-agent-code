@@ -55,11 +55,16 @@ test.describe('falha da saga', () => {
     const errBody = (await checkout.json()) as { error?: string };
     expect(typeof errBody.error, 'corpo de erro deve ter "error"').toBe('string');
 
-    // Order id via GET /orders (lista) — o usuário do runId é novo, então há 1 pedido.
+    // Order id via GET /orders (lista por userId do token — isolado por runId).
+    // Robustez (Fase 11 / task 12): não assume exatamente 1 pedido — retries/runs
+    // anteriores podem criar pedidos extras; filtra os CANCELLED e pega o mais
+    // recente (maior id).
     const list = await client.get('/orders');
     expect(list.status(), 'listar pedidos deve retornar 200').toBe(200);
     const orders = (await list.json()) as Array<{ id: number; status: string }>;
-    const cancelled = orders.find((o) => o.status === 'CANCELLED');
+    const cancelled = orders
+      .filter((o) => o.status === 'CANCELLED')
+      .sort((a, b) => b.id - a.id)[0];
     expect(cancelled, 'pedido deve existir como CANCELLED').toBeDefined();
 
     // GET /orders/{id} -> status=CANCELLED (compensação observável).

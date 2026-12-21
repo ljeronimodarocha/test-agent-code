@@ -22,7 +22,7 @@ import io.grpc.Metadata;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -38,6 +38,10 @@ import java.util.concurrent.TimeUnit;
  *   ReserveStock (catalog) + Charge (payment, idempotencia). Sucesso ->
  *   confirmed; falha -> compensa (libera estoque, refund se cobrado) ->
  *   cancelled. SEM transacao distribuida (cada servico tem transacao local).
+ * - Fase 11 / task 03 (D-027 opcao (b)): os eventos (order.created/confirmed/
+ *   cancelled) sao publicados DEPOIS do commit de cada transicao — rollback
+ *   nao publica fantasma. A saga (runSaga) roda FORA da transacao DB; a
+ *   transicao de cada estado eh curta (persistencia apenas).
  */
 @Service
 public class OrderService {
@@ -57,17 +61,20 @@ public class OrderService {
     private final OrderEventPublisher eventPublisher;
     private final CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub;
     private final PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub;
+    private final TransactionTemplate transactionTemplate;
 
     public OrderService(OrderRepository orderRepository, OrderItemRepository orderItemRepository,
                         OrderEventRepository orderEventRepository, OrderEventPublisher eventPublisher,
                         CatalogServiceGrpc.CatalogServiceBlockingStub catalogStub,
-                        PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub) {
+                        PaymentServiceGrpc.PaymentServiceBlockingStub paymentStub,
+                        TransactionTemplate transactionTemplate) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.orderEventRepository = orderEventRepository;
         this.eventPublisher = eventPublisher;
         this.catalogStub = catalogStub;
         this.paymentStub = paymentStub;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
@@ -95,19 +102,28 @@ public class OrderService {
         };
     }
 
-    /** Cria pedido PENDING + publica order.created, e dispara a saga. */
-    @Transactional
+    /**
+     * Cria pedido PENDING + publica order.created, e dispara a saga.
+     * Fase 11 / task 03 (D-027 opcao (b)): a persistencia do PENDING acontece
+     * em uma transacao curta (TransactionTemplate) e o order.created eh
+     * publicado DEPOIS do commit — rollback nao publica fantasma. A saga
+     * (runSaga) roda FORA da transacao DB; o contrato da API permanece (o
+     * gateway espera o status final da saga na resposta do CreateOrder).
+     */
     public OrderView create(long userId, List<ItemView> items) {
         if (items == null || items.isEmpty()) {
             throw new IllegalArgumentException("pedido sem itens");
         }
-        Order order = orderRepository.save(new Order(userId));
-        for (ItemView item : items) {
-            orderItemRepository.save(new OrderItem(order.getId(), item.productId(),
-                    item.name(), item.quantity(), item.unitPrice()));
-        }
-        order.setItems(orderItemRepository.findByOrderId(order.getId()));
-        orderEventRepository.save(new OrderEvent(order.getId(), "CREATED"));
+        Order order = transactionTemplate.execute(status -> {
+            Order saved = orderRepository.save(new Order(userId));
+            for (ItemView item : items) {
+                orderItemRepository.save(new OrderItem(saved.getId(), item.productId(),
+                        item.name(), item.quantity(), item.unitPrice()));
+            }
+            orderEventRepository.save(new OrderEvent(saved.getId(), "CREATED"));
+            saved.setItems(orderItemRepository.findByOrderId(saved.getId()));
+            return saved;
+        });
         eventPublisher.publishCreated(order.getId(), order.getUserId(), total(order).doubleValue());
         return runSaga(order);
     }
@@ -119,8 +135,11 @@ public class OrderService {
      *
      * Fase 5 / Task 02 (ADR-002): todas as chamadas tem deadline por chamada
      * e retry com backoff exponencial em UNAVAILABLE (GrpcRetry). Charge e
-     * idempotente pela idempotency key (ADR-007), logo o retry é seguro.
-     * DEADLINE_EXCEEDED nao eh retentado (compensacao cuida do resto).
+     * idempotente pela idempotency key (ADR-007), logo o retry é doubly-safe —
+     * usa {@code GrpcRetry.callIdempotent}, que tambem retenta em
+     * DEADLINE_EXCEEDED (D-028 opcao (c): endereca a flakiness de restarts do
+     * payment). As demais (ReserveStock/ReleaseStock/Refund) nao sao
+     * idempotentes e permanecem com retry so em UNAVAILABLE.
      */
     private OrderView runSaga(Order order) {
         List<ItemView> items = order.getItems().stream()
@@ -144,7 +163,9 @@ public class OrderService {
             }
 
             BigDecimal total = total(order);
-            var charge = GrpcRetry.call("charge(pedido=" + order.getId() + ", key=order-" + order.getId() + ")",
+            // Charge e idempotente pela key (order-<id>): retry tambem em
+            // DEADLINE_EXCEEDED e doubly-safe (D-028 opcao (c)).
+            var charge = GrpcRetry.callIdempotent("charge(pedido=" + order.getId() + ", key=order-" + order.getId() + ")",
                     () -> paymentStub
                             .withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
                             .withCallCredentials(propagatedAuthorization())
@@ -209,29 +230,41 @@ public class OrderService {
         }).toList();
     }
 
-    /** pending -> confirmed (uso direto/gRPC; a saga usa o mesmo caminho). */
-    @Transactional
+    /**
+     * pending -> confirmed (uso direto/gRPC; a saga usa o mesmo caminho).
+     * A transicao eh gerida por {@link #transition} (transacao curta +
+     * publicacao pos-commit — D-027); nao precisa de @Transactional aqui.
+     */
     public OrderView confirm(long orderId) {
         return transition(find(orderId), Order.Status.CONFIRMED, "CONFIRMED");
     }
 
     /** pending -> cancelled (uso direto/gRPC). */
-    @Transactional
     public OrderView cancel(long orderId) {
         return transition(find(orderId), Order.Status.CANCELLED, "CANCELLED");
     }
 
+    /**
+     * Transicao de estado em transacao curta (TransactionTemplate) +
+     * publicacao do evento DEPOIS do commit (D-027 opcao (b) — Fase 11 /
+     * task 03). Chamada pela saga (fora de transacao) e pelos endpoints
+     * diretos confirm/cancel.
+     */
     private OrderView transition(Order order, Order.Status next, String event) {
-        requireStatus(order, Order.Status.PENDING, event.toLowerCase());
-        order.setStatus(next);
-        orderRepository.save(order);
-        orderEventRepository.save(new OrderEvent(order.getId(), event));
+        double total = total(order).doubleValue();
+        OrderView view = transactionTemplate.execute(status -> {
+            requireStatus(order, Order.Status.PENDING, event.toLowerCase());
+            order.setStatus(next);
+            orderRepository.save(order);
+            orderEventRepository.save(new OrderEvent(order.getId(), event));
+            return toView(order);
+        });
         if (next == Order.Status.CONFIRMED) {
-            eventPublisher.publishConfirmed(order.getId(), order.getUserId(), total(order).doubleValue());
+            eventPublisher.publishConfirmed(order.getId(), order.getUserId(), total);
         } else {
-            eventPublisher.publishCancelled(order.getId(), order.getUserId(), total(order).doubleValue());
+            eventPublisher.publishCancelled(order.getId(), order.getUserId(), total);
         }
-        return toView(order);
+        return view;
     }
 
     private Order find(long orderId) {

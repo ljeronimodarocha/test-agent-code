@@ -14,7 +14,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Construir o monólito completo e depois extrair (mais realista, mais tempo).
 - (b) Pular o monólito e ir direto aos serviços (mais rápido, perde a dor visceral).
 
-**Status:** Aberto. Plano mestre escolheu (a). Vale discutir se o tempo da Fase 1 se paga na prática.
+**Status:** Resolvido. A opção (a) foi implementada: o monólito foi construído (Fase 1) e extraído gradualmente (Fases 2–3). A dor foi registrada na prática (D-008) e cada dor mapeada ao serviço que a resolve — o tempo da Fase 1 se pagou.
 
 ---
 
@@ -86,7 +86,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Manter a API estática (mínimo de mudança; lab simples; a decisão de extração fica para a Fase 2).
 - (b) Transformar em componente instanciado com configuração injetada (prepara a extração para o auth-service, mas aumenta o escopo do lab).
 
-**Status:** Aberto. Tendência: (a) para a Fase 7 (só reorganiza/otimiza, preservando a API atual); decidir (b) antes da Fase 2, quando o auth-service for extraído.
+**Status:** Resolvido. A opção (b) materializou-se na extração real: o auth-service emite/valida com TokenService instanciado e configuração própria, e o gateway usa `TokenService` como `@Component` (`gateway/.../security/TokenService.java`). A Fase 7 reorganizou/otimizou o jwt-lab preservando a API estática do lab; a decisão (b) ficou resolvida na Fase 2 (extração do auth-service).
 
 ---
 
@@ -367,9 +367,12 @@ baseline `:local`.
 - (c) **Manter os três** com papéis claros (manifests=baseline local, pipeline=dev,
   CI=artefato+deploy documentado) e documentar a armadilha do `:local`.
 
-**Status:** **Aberto.** Tendência: (c) nesta fase (documentar, não unificar) — unificar
-exige decisão de infra (auth do kind para GHCR) e merece um plano próprio. Registrado
-para a Fase 10 sem implementação (regra 7).
+**Status:** **Resolvido** — opção **(c) manter os três papéis** (task 14 da Fase 11,
+ADR-018). Papéis + armadilha do `:local` documentados em `README.md` (seção "Convenção de
+registry e imagens") e no ADR-018. Não unificar nesta fase: unificar (a/b) exige decisão de
+infra do kind (auth/egress para GHCR — pacotes GHCR default privados) e merece plano
+próprio. Drift CI↔cluster registrado como conscious gap (o CI produz o artefato GHCR; o
+kind local roda a imagem do registry local). Reabrir só com novo ADR.
 
 ---
 
@@ -390,9 +393,209 @@ persistido) ou **evento perdido** (commit falhou após publicação). Além diss
 - (c) **Aceitar como risco didático**: o estudo já compensa com idempotência
   (`order-<id>`) e E2E; documentar o risco e não mudar.
 
-**Status:** **Aberto.** Tendência: registrar e **não implementar nesta fase** (mudança
-arquitetural maior, merece ADR próprio e validação). A opção (a) é a correta para
-produção; (b) é o meio-termo; (c) é aceitável para o estudo. Decidir em fase dedicada.
+**Status:** **Resolvido (Fase 11 / task 03 — ADR-016).** Implementada a opção (b):
+a persistência do PENDING e de cada transição de estado passaram a usar
+`TransactionTemplate` (transação curta) e os eventos (`order.created/confirmed/cancelled`)
+são publicados **depois do commit** — rollback não publica fantasma. A saga (`runSaga`)
+roda fora da transação DB; o contrato da API permanece (o gateway espera o status final
+da saga na resposta do `CreateOrder`). Mecanismo: `TransactionTemplate` + publicação
+síncrona pós-commit (equivalente semântico a `@TransactionalEventListener(AFTER_COMMIT)`,
+síncrono e sem broker de eventos internos). Teste unitário `OrderServicePostCommitTest`
+verifica a ordenação (commit → publish) e o rollback sem publicação. A opção (a) outbox
+(tabela `order_events` já existe) fica para uma fase futura de produção.
+
+---
+
+## D-028 — Retry em `DEADLINE_EXCEEDED` no `GrpcRetry` (Fase 11)
+
+**Contexto:** a flakiness do E2E é mascarada com sleeps fixos (retry de checkout 3s×8/12)
+e não corrigida na raiz: restarts do payment deixam o canal gRPC order→payment instável →
+`DEADLINE_EXCEEDED waiting_for_connection` → o `GrpcRetry` (`order/.../grpc/GrpcRetry.java:19-21,41-51`)
+**só retenta `UNAVAILABLE`** (decisão intencional, comentada) → a saga cancela → 500.
+Cada tentativa falhada cria pedido CANCELLED (carrinho preservado).
+
+**Opções:**
+- (a) **Retry em `DEADLINE_EXCEEDED`** para operações idempotentes — `Charge` já é
+  doubly-safe pela idempotency key (ADR-007/D-003); reabre a decisão comentada no código.
+- (b) Manter só `UNAVAILABLE` e corrigir a flakiness via `expect.poll` + `retries: 1` no
+  Playwright (sem mudar a semântica do retry).
+- (c) Híbrido — retry em DEADLINE só para mutações idempotentes (Charge), não para leitura.
+
+**Status:** **Resolvido** — opção (c) híbrida: `GrpcRetry.callIdempotent` retenta também
+em `DEADLINE_EXCEEDED` para **Charge** (idempotente pela key `order-<id>`, doubly-safe —
+ADR-007/D-003); as demais operações (ReserveStock/ReleaseStock/Refund, não idempotentes)
+seguem com retry só em `UNAVAILABLE`. `OrderService.runSaga` usa `callIdempotent` só no
+Charge. Ver **ADR-017**. No E2E: sleeps fixos → `expect.poll` + `retries: 1` (task 12).
+
+---
+
+## D-029 — Monólito no escopo do CI / `affected-services` (Fase 11)
+
+**Contexto:** `ci/affected-services.sh:19` — `SERVICES=(auth catalog cart order payment
+notification gateway ui)`; o **monólito está ausente**. Mudanças em código Java do
+monólito não disparam nenhum job (só os protos duplicados disparam o dono). O monólito
+também não tem testes.
+
+**Opções:**
+- (a) Adicionar o monólito à matrix/pipeline (escopo ativo — ele é superfície didática
+  da "dor" registrada no D-008).
+- (b) Tratar como **arquivado/referência** (registrar que não entra no CI; a extração
+  das Fases 2–3 já o desmontou parcialmente).
+- (c) Registrar sem decidir agora.
+
+**Status:** **Resolvido** — opção **(b) arquivado/referência** (task 13 da Fase 11). O
+monólito é a referência didática da "dor" (D-008) e fachada de transição (consumidor de
+protos, coberto pelo `check-protos`); **não tem Dockerfile e não é implantado** (fora do
+`SERVICES` do `ci/pipeline.sh` e do deploy). A extração das Fases 2–3 já o desmontou
+parcialmente. Adicioná-lo à matrix exigiria special-casing (sem Dockerfile → sem
+imagem/deploy) ou criar Dockerfile — escopo extra sem ganho proporcional (ele já tem um
+teste, `ApiExceptionHandlerTest`, mas não é superfície ativa). **Decisão:** não entra na
+matrix/pipeline; mudanças em `monolith/**` não disparam job de build/test (registrado aqui
+e comentado em `ci/affected-services.sh`). Reabrir só com novo ADR.
+
+---
+
+## D-030 — E2E no CI (Fase 11)
+
+**Contexto:** a suíte Playwright (`e2e/`, 8 specs api+ui) não roda em nenhum job do CI —
+o único workflow (`ci-per-service.yml`) faz build+test Java e build da UI. O harness exige
+cluster **kind** (manual: `e2e/harness/stack.sh`); um runner `ubuntu-latest` não alcança o
+kind local (já registrado nas notas da task 01 da Fase 10).
+
+**Opções:**
+- (a) Job **noturno** com kind dentro do runner (cria cluster no runner, roda a suíte) —
+  mais fiel, porém pesado (kind + port-forwards + cleanup no runner).
+- (b) Manter **local-only** + documentar por quê não (custo do kind no runner).
+- (c) Híbrido — subset que não exige kind (improvável: o gateway vive no cluster).
+
+**Status:** **Resolvido** — opção **(b) local-only + documentar** (task 13 da Fase 11). O
+harness exige um cluster **kind** (`e2e/harness/stack.sh` cria port-forwards + cleanup); um
+runner `ubuntu-latest` não alcança o kind local e subir kind no runner seria pesado
+(cluster + port-forwards + cleanup por run). **Decisão:** a suíte E2E (8 specs api+ui)
+continua **local-only** via `e2e/harness/stack.sh` + `npx playwright test` (registrado nas
+notas da task 01 da Fase 10 e no README). O CI cobre build+teste unitário por serviço; o
+E2E ponta-a-ponta roda localmente antes do MR. Reabrir só com novo ADR (se o custo do kind
+no runner cair, reavaliar opção (a) noturna).
+
+---
+
+## D-031 — NetworkPolicy / PDB / HPA no k8s (Fase 11)
+
+**Contexto:** grep confirma ausências em `k8s/`: `replicas: 1` em tudo (24 ocorrências),
+nenhum NetworkPolicy/PDB/HPA/Ingress; nenhum `securityContext` (runAsNonRoot); resources
+só memória (sem CPU → QoS Burstable cego para eviction/scheduling).
+
+**Opções:**
+- (a) Implementar **CPU requests/limits** + `securityContext` + NetworkPolicy (isolar o
+  namespace `estudo`) — produção-like mínimo.
+- (b) Registrar como **conscious gap** (estudo não exige orquestração avançada — D-010
+  já escolheu kind sem Helm).
+- (c) HPA no catalog (critério "escalar só o catalog" do ROADMAP §7 verificado só local).
+
+**Status:** **Resolvido** (Fase 11 / task 09). Decisão:
+- **(a) implementado — CPU + securityContext:** requests/limits de CPU nos 8 deployments
+  Java+UI (apps 250m/1000m, ui 50m/250m, infra mantem memoria so) + `securityContext`
+  `runAsNonRoot`/`runAsUser`/`allowPrivilegeEscalation:false`/`capabilities:drop ALL` em
+  todos os pods (Java UID 1000 verificado; nginx UID 101 com listen 8080 + pid /tmp +
+  chown dos dirs de cache/log). `imagePullPolicy: Always` + imagem canonica do registry
+  (interage com a armadilha do `:local` — ver D-026/task 14).
+- **(b) conscious gap — NetworkPolicy:** o CNI do kind é `kindnet` (sem Calico/Cilium),
+  que **não enforce NetworkPolicy** — um policy aqui seria no-op não verificável. O
+  namespace `estudo` já é dedicado (monO tenant, todos os services confiam entre si).
+  Reabrir só com um CNI policy-capable (multi-tenancy/ingress real).
+- **(b) conscious gap — PDB:** `replicas: 1` em tudo → PDB é quase moot (minAvailable=1
+  bloqueia drain do node; maxUnavailable não protege nada). Reabrir quando replicas>1.
+- **(b) conscious gap — HPA:** exige metrics-server (não implantado; D-010 escolheu kind
+  sem orquestração avançada). O critério "escalar só o catalog" do ROADMAP §7 já foi
+  verificado via load test da Fase 5 (ScaleCheck/k6), não via HPA.
+
+Reabrir só com novo ADR.
+
+---
+
+## D-032 — Tokens da UI em `localStorage` (XSS) + CSP (Fase 11)
+
+**Contexto:** access **e refresh** em `localStorage` (`ui/src/api/client.ts:22-23,37-42`);
+qualquer script injetado lê ambos. Não há CSP no `nginx.conf` nem no `index.html`.
+
+**Opções:**
+- (a) Registrar o trade-off + adicionar **CSP via nginx** (mínimo) + security headers.
+- (b) Cookie **httpOnly** para o refresh (elimina leitura do refresh por XSS; o access
+  continua em JS para o header Authorization).
+- (c) Nada (aceitar o risco didático).
+
+**Status:** **Resolvido** — opção (a) aplicada na Fase 11 / task 07: CSP via `nginx.conf`
+(`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;
+connect-src 'self'; frame-ancestors 'self'`) + security headers (X-Content-Type-Options
+nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy) + `server_tokens off`. Os tokens
+seguem em `localStorage` (risco XSS mantido — trade-off didático aceito, sem inline na
+SPA); cookie httpOnly para o refresh (opção (b)) fica para uma fase futura. Reabrir só
+com novo ADR.
+
+---
+
+## D-033 — Secrets plaintext no repo (Fase 11)
+
+**Contexto:** secrets commitados em plaintext — `k8s/01-secret.yaml:10-15` (jwt-secret,
+db-user/pass, rabbitmq-user/pass), `docker-compose.yml` (`estudo/estudo` em todos os
+bancos/broker), Grafana `admin`/`admin` (`k8s/30-observabilidade.yaml:249-250`), defaults
+nos `application.properties` de todos os serviços. É escolha didática consciente (ADRs),
+mas o `jwt-secret` idêntico nos 7 serviços é o ponto frágil real.
+
+**Opções:**
+- (a) Manter como escolha didática + **documentar** (registrar aqui).
+- (b) Overlays **SOPS/kustomize** para separar dev/prod (produção-like).
+- (c) **Secret scan no CI** (gitleaks) ao menos para detectar vazamentos (task 13).
+
+**Status:** **Aberto.** Tendência: (a)+(c) — registrar e adicionar gitleaks no CI; (b) fica
+para produção. Reabrir só com novo ADR.
+
+**Atualização (Fase 11 / task 08):** o "ponto frágil real" (jwt-secret idêntico nos 7
+services + monolito hardcoded no código) foi mitigado — todos os services e o monolito
+usam override por env (`${JWT_SECRET:...}` / `@Value("${jwt.secret:...}")`). Os demais
+secrets plaintext (db-user/pass, rabbitmq, Grafana admin) seguem como escolha didática
+documentada aqui; gitleaks no CI fica na task 13.
+
+---
+
+## D-034 — Imagem em cache no kind: tag mutável `:local` + `IfNotPresent` (descoberto na Fase 11)
+
+**Contexto:** durante as deploys das tasks 03/04, `ci/pipeline.sh` reportou rollout
+"success", mas os pods continuaram rodando jars **velhos** (datados de dias antes).
+Causa: o deployment usa tag mutável (`estudo-registry:5000/estudo/<svc>:local`) com
+`imagePullPolicy: IfNotPresent` — o containerd do nó kind mantém a tag em cache e o
+kubelet reutiliza a imagem antiga mesmo após `docker push` de uma imagem nova com a
+mesma tag. Afetou a validação das tasks 03 (order) e 04 (catalog): o E2E foi rodado
+contra código antigo até limpar o cache.
+
+**Opções:**
+- (a) Aceitar como caveat de dev e **documentar** (registrar aqui).
+- (b) Tag **imutável por build** (git sha/timestamp) no pipeline + manifests — o cache
+  nunca serve imagem errada (padrão de mercado).
+- (c) **Limpar o cache do nó antes do deploy** (`ctr -n k8s.io images rm` + `rollout
+  restart`) — workaround imediato usado nas tasks 03/04.
+
+**Status:** **Aberto.** Tendência: (c) como workaround local já aplicado + (b) na task 13
+(higiene de CI); (a) fica documentado. Reabrir só com novo ADR.
+
+---
+
+## D-035 — Payment: FAILED é terminal (retry com a mesma key não re-cobra)
+
+**Contexto:** Fase 11 / task 06. O payment-service é idempotente por `idempotency_key`
+(D-003 opcao (a)): uma key existente devolve a cobrança anterior **qualquer status**.
+A dúvida era se `FAILED` deve ser terminal (retry devolve o FAILED existente) ou se
+deve re-cobrar. O retry da saga só retenta `UNAVAILABLE` (GrpcRetry — erros de
+transporte); falhas de negócio (FAILED) não disparam retry hoje.
+
+**Opções:**
+- (a) **FAILED terminal:** retry com a mesma key devolve o FAILED existente, sem
+  re-cobrar. Consistente com a saga (só retenta UNAVAILABLE) e com a semântica de
+  idempotência do D-003 (a key pinuma uma única cobrança).
+- (b) FAILED re-tentável: re-cobrar com a mesma key (poderia aprovar depois), mas a
+  key deixa de pinumar uma cobrança única — quebra a idempotência do D-003.
+
+**Status:** **Resolvido** — opção (a). Documentado no javadoc do `PaymentService.charge`.
 
 ---
 

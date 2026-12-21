@@ -1,7 +1,8 @@
-# Infra base do estudo (Fase 0 / Task 02).
-# RabbitMQ (com painel de administracao) + Postgres de referencia.
-# A partir da Fase 2 este compose sera expandido para 1 Postgres POR SERVICO (ADR-004).
-# Ports/names previsiveis: rabbitmq 5672/15672, postgres 5432.
+# Infra do estudo (Fase 0 / Task 02; expandido a partir da Fase 2 — ADR-004).
+# Infra-only: RabbitMQ (painel 15672) + 1 Postgres POR SERVICO (ADR-004: auth,
+# catalog, cart, order, payment, notification) + Postgres de referencia do monolito
+# + Redis. Os serviços/apps rodam no Kubernetes (kind, a partir da Fase 6) — este
+# compose nao sobe os apps. Postgres por servico: 5432 (monolito) e 5433-5438.
 
 services:
   rabbitmq:

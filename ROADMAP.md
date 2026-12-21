@@ -40,34 +40,34 @@ Regras de ouro do estudo:
 ### 3.1 auth-service
 - Problema que resolve: login/cadastro centralizados (SSO), sem cada serviço reimplementar autenticação; escala de autenticação isolada.
 - Responsabilidade: registro, login, JWT (access/refresh), bcrypt, roles.
-- API (gRPC): Register, Login, Refresh, GetMe.
+- API (gRPC): Register, Login, Refresh, GetMe, ListUsers.
 - Dados: users (id, email, password_hash, role).
 
 ### 3.2 catalog-service
 - Problema que resolve: leitura pesada (produtos/busca) escala e cacheia sozinha; time de produto evolui sem tocar checkout.
 - Responsabilidade: CRUD de produtos/categorias, busca, estoque (reserva via gRPC do order).
-- API (gRPC): ListProducts, GetProduct, CreateProduct, UpdateProduct, ReserveStock.
+- API (gRPC): ListProducts, GetProduct, CreateProduct, UpdateProduct, DeleteProduct, ReserveStock, ReleaseStock.
 - Dados: products, categories, stock.
 - Extra didático: cache Redis + paginação.
 
 ### 3.3 cart-service
 - Problema que resolve: carga de escrita volátil (adicionar/remover itens) isolada; carrinho persistente por usuário; checkout desacoplado.
-- Responsabilidade: carrinho por user_id, adicionar/remover item, totalizar, snapshot ao converter em pedido.
-- API (gRPC): GetCart, AddItem, RemoveItem, Checkout (chama order via gRPC).
+- Responsabilidade: carrinho por user_id, adicionar/remover item, totalizar (snapshot/checkout orquestrado no gateway — D-025).
+- API (gRPC): GetCart, AddItem, RemoveItem, ClearCart, Checkout (stub — orquestração no gateway, D-025).
 - Dados: carts, cart_items.
 - Extra didático: cleanup de carrinhos abandonados (jobs/TTL).
 
 ### 3.4 order-service (orquestrador da saga)
 - Problema que resolve: máquina de estados do pedido isolada; falha de pagamento não corrompe pedidos; auditoria/histórico.
 - Responsabilidade: criar pedido (pending), orquestrar saga: ReserveStock (catalog) → Charge (payment) → confirmar/cancelar.
-- API (gRPC): CreateOrder, GetOrder, ListOrders, CancelOrder.
+- API (gRPC): CreateOrder, GetOrder, ListOrders, ListAllOrders, ConfirmOrder, CancelOrder.
 - Dados: orders, order_items, order_events.
 - Eventos: publica order.created/confirmed/cancelled; consome resultado do payment.
 
 ### 3.5 payment-service
 - Problema que resolve: cobrança isolada (idempotência, retries, estorno); só ele conhece o gateway de pagamento; retry não duplica cobrança.
 - Responsabilidade: cobrar (simulado), idempotency key no proto, estorno em cancelamento.
-- API (gRPC): Charge, GetPayment, Refund.
+- API (gRPC): Charge, GetPayment, Refund, ListPayments.
 - Dados: payments (id, order_id, amount, status, idempotency_key).
 - Extra didático: gateway externo com atraso/falha aleatórios → ensina deadline/retry/timeout do gRPC.
 
@@ -104,6 +104,7 @@ Regras de ouro do estudo:
 - Fase 8 — Testes E2E com Playwright (concluída): suíte API-only contra o gateway (ver `.agents/plans/fase-8-e2e-playwright/`).
 - Fase 9 — UI Front-end (concluída, 4–5 dias): SPA React+Vite+TS em `ui/` com área de cliente (catálogo, carrinho, checkout, pedidos, notificações) e área admin (produtos, usuários, pedidos, pagamentos); extensões no gateway (rotas admin + `/auth/refresh`); container nginx + k8s; browser E2E com Playwright (ver `.agents/plans/fase-9-ui-front-end/`).
 - Fase 10 — Consolidação (concluída, 2–3 dias): correções pós-Fase 9 — CI (branch `master` + serviço `ui`), consistência dos docs-mestre com a arquitetura real, anti-drift de protos, logging estruturado + mapeamento de erro do bridge, ajustes rápidos da UI e teardown do harness E2E (ver `.agents/plans/fase-10-consolidacao/`).
+- Fase 11 — Endurecimento pós-consolidação (concluída, 1–2 semanas): corretividade (saga publica eventos pós-commit — fecha D-027; estoque atômico no catalog sem oversell; checkout do gateway best-effort no clearCart; monólito preserva código de erro gRPC; sleep do payment fora da transação), segredos via env (`${JWT_SECRET:...}`), probes/CPU/securityContext no k8s, testes unitários dos 5 serviços críticos + contratos estendidos (cart→catalog, gateway→6 serviços), flakiness do E2E (D-028), higiene de CI (lint/secret scan/timeouts/concurrency), registry canônico (fecha D-026) (ver `.agents/plans/fase-11-endurecimento-pos-consolidacao/`).
 
 ## 6. Ordem de implementação
 1. auth-service (base do JWT)

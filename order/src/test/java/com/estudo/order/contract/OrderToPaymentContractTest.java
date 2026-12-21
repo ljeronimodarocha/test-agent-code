@@ -18,6 +18,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,12 +71,52 @@ class OrderToPaymentContractTest {
         assertEquals(79.90, response.getPayment().getAmount());
         assertEquals("APPROVED", response.getPayment().getStatus());
         assertEquals("order-42", response.getPayment().getIdempotencyKey());
-        assertTrue(response.getDeduplicated());
+        // primeira cobranca com esta key: nao deduplicada
+        assertEquals(false, response.getDeduplicated());
         // o servidor recebeu exatamente o payload serializado pelo cliente
         assertNotNull(fake.lastCharge);
         assertEquals(42, fake.lastCharge.getOrderId());
         assertEquals(79.90, fake.lastCharge.getAmount());
         assertEquals("order-42", fake.lastCharge.getIdempotencyKey());
+    }
+
+    @Test
+    void deduplicacaoRealMesmaKeyRetornaMesmaResposta() {
+        // (Fase 11 / task 11, passo 4) o fake passa a ser stateful por
+        // idempotency_key: a segunda cobranca com a MESMA key devolve a MESMA
+        // resposta (deduplicated=true, mesmo id/amount/status) — cobre o
+        // comportamento de deduplicacao real (D-003), nao so o descritor.
+        ChargeRequest request = ChargeRequest.newBuilder()
+                .setOrderId(42).setAmount(79.90).setIdempotencyKey("order-42").build();
+
+        ChargeResponse first = stub.withDeadlineAfter(5, TimeUnit.SECONDS).charge(request);
+        ChargeResponse second = stub.withDeadlineAfter(5, TimeUnit.SECONDS).charge(request);
+
+        assertEquals(false, first.getDeduplicated());
+        assertEquals(true, second.getDeduplicated());
+        assertEquals(first.getPayment().getId(), second.getPayment().getId());
+        assertEquals(first.getPayment().getAmount(), second.getPayment().getAmount());
+        assertEquals(first.getPayment().getStatus(), second.getPayment().getStatus());
+        assertEquals(first.getPayment().getIdempotencyKey(), second.getPayment().getIdempotencyKey());
+    }
+
+    @Test
+    void keysDistintasCobramEntidadesDistintas() {
+        // (Fase 11 / task 11, passo 4) keys distintas -> pagamentos distintos
+        // (nao deduplicados): idempotency_key e a chave de deduplicacao.
+        ChargeResponse a = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .charge(ChargeRequest.newBuilder()
+                        .setOrderId(42).setAmount(79.90).setIdempotencyKey("order-42").build());
+        ChargeResponse b = stub.withDeadlineAfter(5, TimeUnit.SECONDS)
+                .charge(ChargeRequest.newBuilder()
+                        .setOrderId(43).setAmount(50.00).setIdempotencyKey("order-43").build());
+
+        assertEquals(false, a.getDeduplicated());
+        assertEquals(false, b.getDeduplicated());
+        assertEquals(42, a.getPayment().getOrderId());
+        assertEquals(43, b.getPayment().getOrderId());
+        assertEquals("order-42", a.getPayment().getIdempotencyKey());
+        assertEquals("order-43", b.getPayment().getIdempotencyKey());
     }
 
     @Test
@@ -113,21 +155,34 @@ class OrderToPaymentContractTest {
         OrderToCatalogContractTest.assertField(refundRes, "payment", 1, FieldDescriptor.Type.MESSAGE);
     }
 
-    /** Stub do payment-service que registra a ultima requisicao de charge/refund. */
+    /**
+     * Stub do payment-service STATEFUL por idempotency_key (Fase 11 / task 11):
+     * a primeira cobranca com uma key cria o pagamento (deduplicated=false);
+     * a segunda com a MESMA key devolve o MESMO pagamento (deduplicated=true),
+     * simulando a unicidade no banco (D-003).
+     */
     static class FakePaymentServer extends PaymentServiceGrpc.PaymentServiceImplBase {
         ChargeRequest lastCharge;
         RefundRequest lastRefund;
+        private final Map<String, Payment> byKey = new HashMap<>();
 
         @Override
         public void charge(ChargeRequest request, StreamObserver<ChargeResponse> observer) {
             lastCharge = request;
+            Payment existing = byKey.get(request.getIdempotencyKey());
+            if (existing != null) {
+                observer.onNext(ChargeResponse.newBuilder()
+                        .setPayment(existing).setDeduplicated(true).build());
+                observer.onCompleted();
+                return;
+            }
+            Payment payment = Payment.newBuilder()
+                    .setId(1).setOrderId(request.getOrderId()).setAmount(request.getAmount())
+                    .setStatus("APPROVED").setIdempotencyKey(request.getIdempotencyKey())
+                    .build();
+            byKey.put(request.getIdempotencyKey(), payment);
             observer.onNext(ChargeResponse.newBuilder()
-                    .setPayment(Payment.newBuilder()
-                            .setId(1).setOrderId(request.getOrderId()).setAmount(request.getAmount())
-                            .setStatus("APPROVED").setIdempotencyKey(request.getIdempotencyKey())
-                            .build())
-                    .setDeduplicated(true)
-                    .build());
+                    .setPayment(payment).setDeduplicated(false).build());
             observer.onCompleted();
         }
 
