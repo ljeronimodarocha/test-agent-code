@@ -154,3 +154,34 @@ Formato: **status → contexto → decisão → consequências**.
   (poll + retry). Operações não idempotentes mantêm a semântica anterior (sem retry em
   DEADLINE — um retry poderia dobrar reserva/estorno). Backoff continua 200→400ms,
   3 tentativas. Sem mudança de contrato (o gateway ainda espera o status final da saga).
+
+---
+
+## ADR-018 — Convenção de registry: manter os três papéis (fecha D-026)
+
+**Contexto:** Coexistem três convenções de imagem (D-026): (1) os manifests k8s pinam
+`estudo-registry:5000/estudo/<svc>:local` (baseline local); (2) o pipeline local
+`ci/pipeline.sh` builda e publica em `estudo-registry:5000/estudo/<svc>:<tag>` +
+`kubectl set image` (loop de dev); (3) o CI publica em `ghcr.io/<owner>/<repo>/<svc>:<sha>`
+(artefato; deploy gated no secret KUBECONFIG — pulado local). A tag `:local` fica em cache
+no node do kind (imagePullPolicy — task 09) e não é re-puxada; `kubectl apply -f
+k8s/<svc>.yaml` reverte o deploy para o baseline `:local`. Risco: a imagem que o CI
+testa/builda (GHCR) não é a que roda no kind local.
+
+- **Decisão:** opção (c) de D-026 — **manter os três com papéis claros** e documentar a
+  armadilha do `:local`. Não unificar nesta fase (unificar exige decisão de infra do kind).
+  - Manifests (`kubectl apply -f k8s/`) = **baseline local** (estado conhecido bom).
+  - `ci/pipeline.sh` = **loop de dev** (build/test/imagem → push `estudo-registry:5000` →
+    `kubectl set image`).
+  - CI = **artefato** (build/test/imagem → push GHCR) + deploy documentado (gated no
+    KUBECONFIG, pulado local).
+  Papéis + armadilha documentados em `README.md` (seção "Convenção de registry e imagens")
+  e neste ADR.
+- **Consequências:** sem mudança de código — só documentação. O drift CI↔cluster é
+  registrado como **conscious gap**: o CI produz/testa o artefato GHCR, mas o kind local
+  roda a imagem do registry local (baseline `:local` ou tag do pipeline); o runner não
+  alcança o kind local (sem KUBECONFIG). Unificar (opções (a) GHCR único / (b) registry
+  local único) exige decisão de infra do kind (auth/egress — pacotes GHCR default privados)
+  e merece plano próprio — reabre só com novo ADR. A armadilha do `:local` fica explícita:
+  após `pipeline.sh` (set image de um tag específico), re-aplicar o manifesto reverte o
+  deploy para `:local` (cache no node, sem re-pull).

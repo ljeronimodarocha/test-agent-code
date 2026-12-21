@@ -367,9 +367,12 @@ baseline `:local`.
 - (c) **Manter os três** com papéis claros (manifests=baseline local, pipeline=dev,
   CI=artefato+deploy documentado) e documentar a armadilha do `:local`.
 
-**Status:** **Aberto.** Tendência: (c) nesta fase (documentar, não unificar) — unificar
-exige decisão de infra (auth do kind para GHCR) e merece um plano próprio. Registrado
-para a Fase 10 sem implementação (regra 7).
+**Status:** **Resolvido** — opção **(c) manter os três papéis** (task 14 da Fase 11,
+ADR-018). Papéis + armadilha do `:local` documentados em `README.md` (seção "Convenção de
+registry e imagens") e no ADR-018. Não unificar nesta fase: unificar (a/b) exige decisão de
+infra do kind (auth/egress para GHCR — pacotes GHCR default privados) e merece plano
+próprio. Drift CI↔cluster registrado como conscious gap (o CI produz o artefato GHCR; o
+kind local roda a imagem do registry local). Reabrir só com novo ADR.
 
 ---
 

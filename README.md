@@ -43,6 +43,28 @@ ci/pipeline.sh catalog          # build/testa/deploya o catalog com tag "local"
 
 Ver `ARCHITECTURE.md` §4 (infra) e `ci/pipeline.sh` (pipeline por serviço).
 
+## Convenção de registry e imagens (D-026 / ADR-018)
+
+Coexistem **papéis claros** de imagem — **não unificados** nesta fase (ver ADR-018;
+unificar exige decisão de infra do kind e merece plano próprio):
+
+| Caminho | Registry / tag | Papel |
+|---|---|---|
+| `kubectl apply -f k8s/` (manifests) | `estudo-registry:5000/estudo/<svc>:local` | **Baseline local** — estado conhecido bom |
+| `ci/pipeline.sh <svc> [tag]` | build → push `estudo-registry:5000/estudo/<svc>:<tag>` → `kubectl set image` | **Loop de dev** — iteração local |
+| CI (GitHub Actions) | build/test → push `ghcr.io/<owner>/<repo>/<svc>:<sha>` | **Artefato** — deploy gated no secret `KUBECONFIG` (pulado local) |
+
+**Armadilha do `:local`:** a tag `:local` fica em cache no node do kind e **não é
+re-puxada** (`imagePullPolicy` — task 09). `kubectl apply -f k8s/<svc>.yaml` **reverte o
+deploy para o baseline `:local`** — logo, depois de `ci/pipeline.sh` (que faz `set image`
+para um tag específico), re-aplicar o manifesto desfaz o deploy do pipeline.
+
+**Drift CI↔cluster (conscious gap — registrado):** o CI builda/testa/publica a imagem
+**GHCR** (artefato), mas o kind local roda a imagem do **registry local** (baseline
+`:local` ou a tag do `pipeline.sh`). O runner não alcança o kind local (sem secret
+`KUBECONFIG` → deploy pulado), então a imagem que o CI testa **não é a que roda no kind
+local**. Isso é conscious gap (ADR-018), não um bug.
+
 ## Serviços (módulos)
 
 Backend: `auth`, `catalog`, `cart`, `order`, `payment`, `notification`, `gateway` — cada um é um módulo Maven independente (ver `ARCHITECTURE.md`). Front-end: `ui/` — SPA React+Vite+TS (Fase 9) que consome o gateway via base relativa `/api`.
