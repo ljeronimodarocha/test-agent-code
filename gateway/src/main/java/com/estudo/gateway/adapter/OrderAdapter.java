@@ -11,6 +11,8 @@ import com.estudo.order.grpc.OrderProto.ListAllOrdersRequest;
 import com.estudo.order.grpc.OrderProto.ListOrdersRequest;
 import com.estudo.order.grpc.OrderProto.Order;
 import com.estudo.order.grpc.OrderServiceGrpc;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
@@ -35,6 +37,8 @@ import java.util.function.Function;
  */
 @Component
 public class OrderAdapter extends AbstractRestAdapter {
+
+    private static final Logger log = LoggerFactory.getLogger(OrderAdapter.class);
 
     private final CartServiceGrpc.CartServiceBlockingStub cartStub;
     private final OrderServiceGrpc.OrderServiceBlockingStub orderStub;
@@ -86,7 +90,20 @@ public class OrderAdapter extends AbstractRestAdapter {
                                         .clearCart(com.estudo.cart.grpc.CartProto.ClearCartRequest
                                                 .newBuilder().setUserId(userId).build()))
                                         .subscribeOn(Schedulers.boundedElastic())
-                                        .flatMap(ignored -> support.writeJson(exchange, HttpStatus.OK, toView(order)));
+                                        // Fase 11 / task 05: clearCart pos-CONFIRMED e
+                                        // best-effort — o pedido ja existe e esta
+                                        // CONFIRMED (saga concluida). Se o cart-service
+                                        // nao limpar (fora do ar / timeout), logamos e
+                                        // devolvemos sucesso em vez de propagar o erro
+                                        // como falha do checkout. Menor mudança vs
+                                        // idempotency-key no CreateOrder (motivo nas
+                                        // notas da task).
+                                        .onErrorResume(err -> {
+                                            log.warn("clearCart best-effort falhou apos CONFIRMED (pedido {}): {}",
+                                                    order.getId(), err.getMessage());
+                                            return Mono.empty();
+                                        })
+                                        .then(support.writeJson(exchange, HttpStatus.OK, toView(order)));
                             });
                 });
     }

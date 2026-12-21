@@ -85,6 +85,14 @@
       <version>${jjwt.version}</version>
       <scope>runtime</scope>
     </dependency>
+
+    <!-- Testes unitarios (Fase 11 / task 05): JUnit 5, sem contexto Spring nem
+         banco — mapeamento de erro gRPC -> HTTP no ApiExceptionHandler. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>

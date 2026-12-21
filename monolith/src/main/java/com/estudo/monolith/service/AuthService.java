@@ -38,8 +38,8 @@ public class AuthService {
             return toResult(response.getUserId(), response.getEmail(), response.getRole(),
                     response.getAccessToken(), response.getRefreshToken());
         } catch (StatusRuntimeException e) {
-            throw new IllegalArgumentException(
-                    "auth-service register falhou: " + e.getStatus().getDescription());
+            throw new GrpcServiceException(
+                    "auth-service register falhou: " + e.getStatus().getDescription(), e);
         }
     }
 
@@ -53,8 +53,8 @@ public class AuthService {
             return toResult(response.getUserId(), response.getEmail(), response.getRole(),
                     response.getAccessToken(), response.getRefreshToken());
         } catch (StatusRuntimeException e) {
-            throw new IllegalArgumentException(
-                    "auth-service login falhou: " + e.getStatus().getDescription());
+            throw new GrpcServiceException(
+                    "auth-service login falhou: " + e.getStatus().getDescription(), e);
         }
     }
 

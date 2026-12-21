@@ -90,8 +90,8 @@ public class CatalogService {
         try {
             return invocation.get();
         } catch (StatusRuntimeException e) {
-            throw new IllegalStateException(
-                    "catalog-service falhou: " + e.getStatus().getCode() + " " + e.getStatus().getDescription());
+            throw new GrpcServiceException(
+                    "catalog-service falhou: " + e.getStatus().getCode() + " " + e.getStatus().getDescription(), e);
         }
     }
 
