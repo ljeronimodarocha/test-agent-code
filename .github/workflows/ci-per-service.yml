@@ -1,11 +1,17 @@
-# CI/CD por servico (Fase 6 / Task 02). Mono-repo (ADR-008): cada servico e um
-# modulo top-level. Um job de "detect" mapeia os caminhos alterados para os
-# servicos afetados (dorny/paths-filter) e um job em matrix roda, PARA CADA
-# servico afetado: build + teste -> imagem -> publica no registry -> deploy
-# isolado no Kubernetes. Mudanca em <servico>/... so dispara esse servico;
-# mudanca em pom.xml (config compartilhada) dispara os servicos Java (pom.xml
-# esta em cada filtro). `ui` e Node (nao Maven) e dispara so com `ui/**`.
-# Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
+# CI/CD por servico (Fase 6 / Task 02; higiene Fase 11 / Task 13). Mono-repo
+# (ADR-008): cada servico e um modulo top-level. Um job de "detect" mapeia os
+# caminhos alterados para os servicos afetados (dorny/paths-filter) e um job em
+# matrix roda, PARA CADA servico afetado: build + teste -> imagem -> publica no
+# registry -> deploy isolado no Kubernetes. Mudanca em <servico>/... so dispara
+# esse servico; mudanca em pom.xml (config compartilhada) dispara os servicos
+# Java (pom.xml esta em cada filtro). `ui` e Node (nao Maven) e dispara so com
+# `ui/**`. Equivalentes locais: ci/affected-services.sh + ci/pipeline.sh.
+#
+# Higiene (Fase 11 / Task 13): timeout-minutes por job; concurrency cancela runs
+# obsoletos do mesmo ref em PRs; permissions de minimo privilegio por job;
+# secret scan (gitleaks) em todo push/PR; validacao dos manifestos k8s
+# (kubeconform) quando k8s/ muda; artifact do relatório surefire (falhas de teste
+# deixam de aparecer só no log). E2E no CI: local-only (D-030, ver discussoes).
 name: ci-per-service
 
 on:
@@ -13,9 +19,23 @@ on:
     branches: [master]
   pull_request:
 
+# Concurrency (Task 13): grupo por ref — um novo push/PR cancela o run em
+# andamento do MESMO ref (evita fila de runs obsoletos consumindo minutos).
+# cancel-in-progress só em pull_request (push em master não cancela o run atual).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Minimo privilegio padrao: leitura de conteudo. O job que publica (build-test-
+# deploy) amplia com packages: write (GITHUB_TOKEN default e read-only para
+# packages; sem isso o push GHCR falha com "denied").
+permissions:
+  contents: read
+
 jobs:
   detect:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       services: ${{ steps.filter.outputs.changes }}
     steps:
@@ -54,15 +74,68 @@ jobs:
   # sem matrix) — drift de contrato nao pode esperar o filtro de paths.
   check-protos:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Verificar protos (copias x originais)
         run: bash ci/check-protos.sh
 
+  # Secret scan (Task 13): gitleaks varre o historico do repo (senhas/KUBECONFIG
+  # em YAMLs — k8s/01-secret.yaml, compose, application.properties). Roda em todo
+  # push/PR (sem filtro de paths — segredo pode estar em qualquer arquivo).
+  # fetch-depth: 0 para varrer o historico completo. O repo de estudo esta limpo
+  # com as regras default (verificado localmente: 0 leaks no historico git).
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Deteccao de mudancas em k8s (Task 13) — SEPARADA do matrix de serviços para
+  # nao poluir a lista (k8s/ nao e um modulo buildavel). Mudancas em k8s/ hoje
+  # nao disparam nenhum job; este par dispara a validacao abaixo.
+  detect-k8s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            k8s:
+              - 'k8s/**'
+
+  # Validacao dos manifestos k8s (Task 13): kubeconform checa schema + melhores
+  # praticas quando k8s/ muda. Baixa o binario do release (asset sem versao no
+  # nome: kubeconform-linux-amd64.tar.gz).
+  validate-k8s:
+    needs: detect-k8s
+    if: ${{ contains(fromJSON(needs.detect-k8s.outputs.changed), 'k8s') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar kubeconform
+        run: |
+          curl -sL "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz" \
+            | tar -xz kubeconform
+          chmod +x kubeconform
+      - name: Validar manifestos (kubeconform)
+        run: ./kubeconform -summary -ignore-missing-schemas k8s/
+
   build-test-deploy:
     needs: detect
     if: ${{ needs.detect.outputs.services != '[]' && needs.detect.outputs.services != '' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # `packages: write` para o publish no GHCR (GITHUB_TOKEN padrao e read-only
     # para packages; sem isso o push falha com "denied"). O caminho deve ser
     # repo-scoped (ghcr.io/<owner>/<repo>/<imagem>): o GITHUB_TOKEN so publica em
@@ -95,14 +168,26 @@ jobs:
       # 1) build + teste do servico (modulo standalone; sem deps inter-modulo).
       #    Java: `package` (nao `test`) gera o jar em target/ — o Dockerfile faz
       #    COPY target/*.jar e sem o jar o build da imagem falha em checkout limpo.
-      #    ui: Node (npm ci + build); nao e modulo Maven.
+      #    ui: Node — lint (ESLint, Task 13) + teste unitario (vitest) + build.
       - name: Build + test
         run: |
           if [ "${{ matrix.service }}" = "ui" ]; then
-            cd ui && npm ci && npm run build
+            cd ui && npm ci && npm run lint && npm run test && npm run build
           else
             mvn -B -pl "${{ matrix.service }}" package
           fi
+
+      # Relatorio de teste (Task 13): surefire-reports como artifact — falhas de
+      # teste ficam acessiveis no resumo do run (hoje aparecem só no log do job).
+      # if-no-files-found: warn nao falha o job se o servico nao gerou relatorio.
+      - name: Upload test report (surefire)
+        if: ${{ matrix.service != 'ui' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/surefire-reports/
+          retention-days: 7
+          if-no-files-found: warn
 
       # 2) imagem docker do servico.
       - name: Build image

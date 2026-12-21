@@ -1,6 +1,7 @@
 # Build
 target/
 *.class
+*.tsbuildinfo
 
 # Ferramentas locais (JDK/Maven baixados em .tools/)
 .tools/
@@ -17,6 +18,9 @@ target/
 .env
 *.log
 
+# Kubernetes local (kubeconfig gerado pelo deploy do CI / acesso ao kind)
+kubeconfig.yaml
+
 # Node (suíte E2E, Fase 8)
 e2e/node_modules/
 e2e/test-results/
@@ -26,6 +30,7 @@ e2e/.playwright/
 # UI front-end (Fase 9 / task 02)
 ui/node_modules/
 ui/dist/
+ui/coverage/
 
 # Harness da stack (Fase 8 / Task 02)
 e2e/harness/.port-forward.pid

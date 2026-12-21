@@ -16,6 +16,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# monolith intencionalmente FORA (D-029 Resolvido, opcao (b)): e referencia
+# didatica da "dor" (D-008) / fachada de transicao, sem Dockerfile e nao
+# implantado (fora do pipeline/deploy). Mudancas em monolith/** nao disparam job
+# de CI — registrado em .agents/docs/discussoes.md.
 SERVICES=(auth catalog cart order payment notification gateway ui)
 
 is_service() {

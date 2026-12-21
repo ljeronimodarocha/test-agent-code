@@ -440,7 +440,15 @@ também não tem testes.
   das Fases 2–3 já o desmontou parcialmente).
 - (c) Registrar sem decidir agora.
 
-**Status:** **Aberto.** Tendência: decidir na task 13 da Fase 11. Reabrir só com novo ADR.
+**Status:** **Resolvido** — opção **(b) arquivado/referência** (task 13 da Fase 11). O
+monólito é a referência didática da "dor" (D-008) e fachada de transição (consumidor de
+protos, coberto pelo `check-protos`); **não tem Dockerfile e não é implantado** (fora do
+`SERVICES` do `ci/pipeline.sh` e do deploy). A extração das Fases 2–3 já o desmontou
+parcialmente. Adicioná-lo à matrix exigiria special-casing (sem Dockerfile → sem
+imagem/deploy) ou criar Dockerfile — escopo extra sem ganho proporcional (ele já tem um
+teste, `ApiExceptionHandlerTest`, mas não é superfície ativa). **Decisão:** não entra na
+matrix/pipeline; mudanças em `monolith/**` não disparam job de build/test (registrado aqui
+e comentado em `ci/affected-services.sh`). Reabrir só com novo ADR.
 
 ---
 
@@ -457,7 +465,14 @@ kind local (já registrado nas notas da task 01 da Fase 10).
 - (b) Manter **local-only** + documentar por quê não (custo do kind no runner).
 - (c) Híbrido — subset que não exige kind (improvável: o gateway vive no cluster).
 
-**Status:** **Aberto.** Tendência: (b) registrar (task 13 da Fase 11). Reabrir só com novo ADR.
+**Status:** **Resolvido** — opção **(b) local-only + documentar** (task 13 da Fase 11). O
+harness exige um cluster **kind** (`e2e/harness/stack.sh` cria port-forwards + cleanup); um
+runner `ubuntu-latest` não alcança o kind local e subir kind no runner seria pesado
+(cluster + port-forwards + cleanup por run). **Decisão:** a suíte E2E (8 specs api+ui)
+continua **local-only** via `e2e/harness/stack.sh` + `npx playwright test` (registrado nas
+notas da task 01 da Fase 10 e no README). O CI cobre build+teste unitário por serviço; o
+E2E ponta-a-ponta roda localmente antes do MR. Reabrir só com novo ADR (se o custo do kind
+no runner cair, reavaliar opção (a) noturna).
 
 ---
 
