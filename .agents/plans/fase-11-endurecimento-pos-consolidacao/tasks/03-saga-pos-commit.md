@@ -1,7 +1,7 @@
 # Task 03 — Saga: publicação pós-commit (D-027)
 
 **Plano:** `.agents/plans/fase-11-endurecimento-pos-consolidacao/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** —
 
 ## Objetivo
@@ -30,15 +30,36 @@ transação que segura RPCs de 2–3s+).
 
 ## Critérios de aceitação
 
-- [ ] D-027 fechado com ADR (opção registrada).
-- [ ] Nenhum evento publicado antes do commit (rollback não publica fantasma — teste).
-- [ ] `runSaga` fora da transação DB (transação curta).
-- [ ] `mvn test` do order verde; E2E fluxo-feliz + falha-saga verdes.
+- [x] D-027 fechado com ADR (opção registrada).
+- [x] Nenhum evento publicado antes do commit (rollback não publica fantasma — teste).
+- [x] `runSaga` fora da transação DB (transação curta).
+- [x] `mvn test` do order verde; E2E fluxo-feliz + falha-saga verdes.
 
 ## Notas
 
-- `order_events` já existe (`V1__create_orders.sql:19-24`) mas não funciona como outbox
-  hoje — a opção (a) outbox usaria essa tabela; (b) não a usa.
-- A mudança do `transition` (pós-commit) interage com a saga: confirmar/cancelar já
-  ocorrem fora da transação original? Verificar o fluxo real antes de mexer.
-- Related: `GrpcRetry` só retenta UNAVAILABLE (D-028 — task 12).
+**Evidências (validado):**
+- **D-027 fechado** → ADR-016 (`decisoes-tecnicas.md`) + D-027 status **Resolvido**
+  (`discussoes.md`): opção (b) — publicação pós-commit via `TransactionTemplate`
+  (transação curta por estado) + publicação síncrona dos eventos após o commit.
+  Equivalente semântico a `@TransactionalEventListener(AFTER_COMMIT)`, síncrono e sem
+  broker de eventos internos; contrato da API preservado (gateway espera o status final
+  da saga na resposta do `CreateOrder`).
+- **Implementação:** `order/.../service/OrderService.java` — `create` agora persiste o
+  PENDING em `transactionTemplate.execute` (transação curta: order + items + event
+  CREATED) e publica `order.created` **depois do commit**; `runSaga` roda fora da
+  transação. `transition` (usada pela saga e por confirm/cancel) persista o novo status
+  em transação curta e publica o evento após o commit. `@Transactional` removido de
+  create/confirm/cancel (a transição passa a ser gerida internamente).
+- **Teste:** `order/src/test/java/com/estudo/order/service/OrderServicePostCommitTest.java`
+  (JUnit puro + Mockito, padrão do módulo) — 3 testes: (1) create feliz → InOrder
+  commit→publishCreated→commit→publishConfirmed; (2) rollback no meio da transação do
+  PENDING → rollback + nenhum evento publicado (sem fantasma); (3) charge FAILED →
+  compensação (releaseStock, sem refund) + publishCancelled após commit.
+- **Validação:** `mvn -pl order test` → **13 testes verdes** (10 contrato + 3 novos).
+  Deploy isolado via `ci/pipeline.sh order` (rollout OK, health UP, liveness/readiness
+  separados). E2E (harness stack.sh up/down): **fluxo-feliz ✓ (1.8s)** e
+  **falha-saga ✓ (2.6s)** — projeto api, 2 passed.
+- **publisher-confirm/publisher-returns avaliados** (passo 4): mantidos desligados
+  (fire-and-forget) — consistente com a entrega aceita no estudo; o outbox futuro
+  (opção (a) de D-027) cobriria a garantia de entrega. Registrado nas consequências
+  do ADR-016.

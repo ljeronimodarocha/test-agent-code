@@ -112,3 +112,24 @@ Formato: **status → contexto → decisão → consequências**.
 - **Contexto:** D-011 escolheu API-only porque não havia UI; a Fase 9 cria a UI.
 - **Decisão:** Projeto browser (Playwright chromium) na suíte `e2e/` cobrindo login (USER/ADMIN), fluxo feliz do cliente (catálogo → carrinho → checkout → pedidos → notificação) e gestão do admin (CRUD produto + listagens). Reusa harness (`stack.sh`, `cleanup.sh`, `failure-mode.sh`) + seed.
 - **Consequências:** `npx playwright install chromium`; specs browser alvo da UI implantada (port-forward), não o gateway direto.
+
+## ADR-016 — Publicação pós-commit da saga (fecha D-027)
+
+- **Status:** Aceita (ver D-027 — Resolvido)
+- **Contexto:** `OrderService.create` publicava `order.created` **dentro** da transação
+  DB (risco de evento fantasma/perdido em rollback) e a saga (ReserveStock + Charge,
+  2–3s com retries) rodava dentro da mesma transação aberta, segurando a conexão.
+- **Decisão:** opção (b) de D-027 — publicação **pós-commit** via `TransactionTemplate`
+  (transação curta por estado: persistência do PENDING e de cada transição) + publicação
+  síncrona dos eventos (`order.created/confirmed/cancelled`) **após o commit**. A saga
+  (`runSaga`) roda fora da transação DB; o contrato da API permanece (o gateway espera o
+  status final da saga na resposta do `CreateOrder`). Equivalente semântico a
+  `@TransactionalEventListener(AFTER_COMMIT)`, mas síncrono e sem broker de eventos
+  internos — mantém o estudo simples e testável.
+- **Consequências:** rollback não publica fantasma (teste `OrderServicePostCommitTest`
+  verifica ordenação commit→publish e rollback sem publicação). Sem garantia de entrega
+  se o processo morrer entre commit e publish — lacuna aceita para o estudo; a opção (a)
+  outbox (tabela `order_events` já existe, relay publica após commit) fica para uma fase
+  futura de produção. `publisher-confirm`/`publisher-returns` do RabbitTemplate
+  avaliados e mantidos desligados (fire-and-forget) — consistente com a opção (c) de
+  entrega; o outbox futuro cobriria isso.

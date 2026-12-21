@@ -390,14 +390,16 @@ persistido) ou **evento perdido** (commit falhou após publicação). Além diss
 - (c) **Aceitar como risco didático**: o estudo já compensa com idempotência
   (`order-<id>`) e E2E; documentar o risco e não mudar.
 
-**Status:** **Aberto.** Tendência: registrar e **não implementar nesta fase** (mudança
-arquitetural maior, merece ADR próprio e validação). A opção (a) é a correta para
-produção; (b) é o meio-termo; (c) é aceitável para o estudo. Decidir em fase dedicada.
-
-> **Atualização (Fase 11):** esta questão entra no escopo da Fase 11 (task 03) — a
-> tendência é a opção (b) `@TransactionalEventListener(AFTER_COMMIT)` como meio-termo
-> didático; a opção (a) outbox (tabela `order_events` já existe) fica para uma fase
-> futura de produção. Fecha com ADR na task 03.
+**Status:** **Resolvido (Fase 11 / task 03 — ADR-016).** Implementada a opção (b):
+a persistência do PENDING e de cada transição de estado passaram a usar
+`TransactionTemplate` (transação curta) e os eventos (`order.created/confirmed/cancelled`)
+são publicados **depois do commit** — rollback não publica fantasma. A saga (`runSaga`)
+roda fora da transação DB; o contrato da API permanece (o gateway espera o status final
+da saga na resposta do `CreateOrder`). Mecanismo: `TransactionTemplate` + publicação
+síncrona pós-commit (equivalente semântico a `@TransactionalEventListener(AFTER_COMMIT)`,
+síncrono e sem broker de eventos internos). Teste unitário `OrderServicePostCommitTest`
+verifica a ordenação (commit → publish) e o rollback sem publicação. A opção (a) outbox
+(tabela `order_events` já existe) fica para uma fase futura de produção.
 
 ---
 
