@@ -418,8 +418,11 @@ Cada tentativa falhada cria pedido CANCELLED (carrinho preservado).
   Playwright (sem mudar a semântica do retry).
 - (c) Híbrido — retry em DEADLINE só para mutações idempotentes (Charge), não para leitura.
 
-**Status:** **Aberto.** Tendência: (a) para Charge (task 12 da Fase 11). Reabrir só com
-novo ADR.
+**Status:** **Resolvido** — opção (c) híbrida: `GrpcRetry.callIdempotent` retenta também
+em `DEADLINE_EXCEEDED` para **Charge** (idempotente pela key `order-<id>`, doubly-safe —
+ADR-007/D-003); as demais operações (ReserveStock/ReleaseStock/Refund, não idempotentes)
+seguem com retry só em `UNAVAILABLE`. `OrderService.runSaga` usa `callIdempotent` só no
+Charge. Ver **ADR-017**. No E2E: sleeps fixos → `expect.poll` + `retries: 1` (task 12).
 
 ---
 

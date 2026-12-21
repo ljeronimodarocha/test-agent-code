@@ -133,3 +133,24 @@ Formato: **status → contexto → decisão → consequências**.
   futura de produção. `publisher-confirm`/`publisher-returns` do RabbitTemplate
   avaliados e mantidos desligados (fire-and-forget) — consistente com a opção (c) de
   entrega; o outbox futuro cobriria isso.
+
+## ADR-017 — Retry em DEADLINE_EXCEEDED para Charge idempotente (fecha D-028)
+
+- **Status:** Aceita (ver D-028 — Resolvido)
+- **Contexto:** a flakiness do E2E tem raiz nos restarts do payment: o canal gRPC
+  order→payment fica instável → `DEADLINE_EXCEEDED waiting_for_connection` → o
+  `GrpcRetry` retenta **só UNAVAILABLE** (decisão intencional da Fase 5) → a saga
+  cancela → 500. Os sleeps fixos no E2E (3s×8/12) mascaravam, não corrigiam.
+- **Decisão:** opção (c) de D-028 — híbrido. `GrpcRetry` ganha dois modos:
+  `call` (operacoes NÃO idempotentes — ReserveStock/ReleaseStock/Refund — retenta só
+  em UNAVAILABLE, como antes) e `callIdempotent` (operações idempotentes — **Charge** —
+  retenta também em DEADLINE_EXCEEDED). Charge é doubly-safe pela idempotency key
+  `order-<id>` (ADR-007/D-003): mesmo que o servidor já ter processado a cobrança, o
+  retry devolve o MESMO pagamento (dedup no banco), logo retentar não duplica. O
+  `OrderService.runSaga` usa `callIdempotent` apenas no Charge. No E2E, os sleeps
+  fixos viram `expect.poll` e o Playwright passa a `retries: 1` (rede de segurança).
+- **Consequências:** a raiz da flakiness é endereçada no backend (retry em DEADLINE dá
+  tempo ao canal reconectar após restart do payment) + defesa em profundidade no E2E
+  (poll + retry). Operações não idempotentes mantêm a semântica anterior (sem retry em
+  DEADLINE — um retry poderia dobrar reserva/estorno). Backoff continua 200→400ms,
+  3 tentativas. Sem mudança de contrato (o gateway ainda espera o status final da saga).

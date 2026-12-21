@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIResponse } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { createUser, userClient, adminClient, createProduct, newRunId, userEmail } from '../helpers/data';
@@ -56,18 +56,24 @@ test.describe('fluxo feliz', () => {
     expect(cartView.total).toBe(product.price * quantity);
 
     // 6. Checkout -> HTTP 200, status=CONFIRMED, total = soma dos itens.
-    // Retry: restarts do payment na suíte (failure-mode/replicas) podem deixar o
-    // canal gRPC order->payment instável (DEADLINE_EXCEEDED transitório, sem
-    // retry no GrpcRetry). Cada tentativa falhada cria um pedido CANCELLED
-    // (carrinho preservado); a bem-sucedida cria o CONFIRMED (carrinho limpo) —
-    // a idempotência do pedido confirmado segue válida (key order-<id>).
-    let checkout = await client.post('/orders/checkout');
-    for (let attempt = 1; checkout.status() !== 200 && attempt < 8; attempt += 1) {
-      await new Promise((done) => setTimeout(done, 3000));
-      checkout = await client.post('/orders/checkout');
-    }
-    expect(checkout.status(), 'checkout deve retornar 200').toBe(200);
-    const order = (await checkout.json()) as { id: number; status: string; total: number };
+    // Retry via expect.poll (Fase 11 / task 12, D-028): restarts do payment na
+    // suíte podem deixar o canal gRPC order->payment instável (DEADLINE_EXCEEDED
+    // transitório). O backend já retenta Charge em DEADLINE (GrpcRetry
+    // .callIdempotent, doubly-safe pela key); o poll é defesa em profundidade.
+    // Cada tentativa falhada cria um pedido CANCELLED (carrinho preservado); a
+    // bem-sucedida cria o CONFIRMED (carrinho limpo) — a idempotência do pedido
+    // confirmado segue válida (key order-<id>).
+    let lastCheckout: APIResponse;
+    await expect
+      .poll(
+        async () => {
+          lastCheckout = await client.post('/orders/checkout');
+          return lastCheckout.status();
+        },
+        { timeout: 30_000, intervals: [3_000], message: 'checkout deve retornar 200' },
+      )
+      .toBe(200);
+    const order = (await lastCheckout!.json()) as { id: number; status: string; total: number };
     expect(order.status).toBe('CONFIRMED');
     expect(order.total).toBe(product.price * quantity);
 

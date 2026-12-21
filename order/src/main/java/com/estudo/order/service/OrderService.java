@@ -135,8 +135,11 @@ public class OrderService {
      *
      * Fase 5 / Task 02 (ADR-002): todas as chamadas tem deadline por chamada
      * e retry com backoff exponencial em UNAVAILABLE (GrpcRetry). Charge e
-     * idempotente pela idempotency key (ADR-007), logo o retry é seguro.
-     * DEADLINE_EXCEEDED nao eh retentado (compensacao cuida do resto).
+     * idempotente pela idempotency key (ADR-007), logo o retry é doubly-safe —
+     * usa {@code GrpcRetry.callIdempotent}, que tambem retenta em
+     * DEADLINE_EXCEEDED (D-028 opcao (c): endereca a flakiness de restarts do
+     * payment). As demais (ReserveStock/ReleaseStock/Refund) nao sao
+     * idempotentes e permanecem com retry so em UNAVAILABLE.
      */
     private OrderView runSaga(Order order) {
         List<ItemView> items = order.getItems().stream()
@@ -160,7 +163,9 @@ public class OrderService {
             }
 
             BigDecimal total = total(order);
-            var charge = GrpcRetry.call("charge(pedido=" + order.getId() + ", key=order-" + order.getId() + ")",
+            // Charge e idempotente pela key (order-<id>): retry tambem em
+            // DEADLINE_EXCEEDED e doubly-safe (D-028 opcao (c)).
+            var charge = GrpcRetry.callIdempotent("charge(pedido=" + order.getId() + ", key=order-" + order.getId() + ")",
                     () -> paymentStub
                             .withDeadlineAfter(PaymentClientConfig.DEADLINE_SECONDS, TimeUnit.SECONDS)
                             .withCallCredentials(propagatedAuthorization())
