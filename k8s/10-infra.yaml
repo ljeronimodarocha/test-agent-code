@@ -36,6 +36,12 @@ spec:
             exec: {command: ["rabbitmq-diagnostics", "check_running"]}
             initialDelaySeconds: 20
             periodSeconds: 10
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["rabbitmq-diagnostics", "check_running"]}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 5
 ---
 apiVersion: v1
 kind: Service
@@ -80,6 +86,12 @@ spec:
             exec: {command: ["redis-cli", "ping"]}
             initialDelaySeconds: 5
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["redis-cli", "ping"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
 ---
 apiVersion: v1
 kind: Service
@@ -127,6 +139,12 @@ spec:
             exec: {command: ["pg_isready", "-U", "estudo", "-d", "auth_db"]}
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "estudo", "-d", "auth_db"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: data
           emptyDir: {}
@@ -176,6 +194,12 @@ spec:
             exec: {command: ["pg_isready", "-U", "estudo", "-d", "catalog_db"]}
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "estudo", "-d", "catalog_db"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: data
           emptyDir: {}
@@ -225,6 +249,12 @@ spec:
             exec: {command: ["pg_isready", "-U", "estudo", "-d", "cart_db"]}
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "estudo", "-d", "cart_db"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: data
           emptyDir: {}
@@ -274,6 +304,12 @@ spec:
             exec: {command: ["pg_isready", "-U", "estudo", "-d", "order_db"]}
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "estudo", "-d", "order_db"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: data
           emptyDir: {}
@@ -323,6 +359,12 @@ spec:
             exec: {command: ["pg_isready", "-U", "estudo", "-d", "payment_db"]}
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "estudo", "-d", "payment_db"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: data
           emptyDir: {}
@@ -372,6 +414,12 @@ spec:
             exec: {command: ["pg_isready", "-U", "estudo", "-d", "notification_db"]}
             initialDelaySeconds: 10
             periodSeconds: 5
+          # Fase 11 / task 09: liveness — reinicia se o processo trava.
+          livenessProbe:
+            exec: {command: ["pg_isready", "-U", "estudo", "-d", "notification_db"]}
+            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: data
           emptyDir: {}

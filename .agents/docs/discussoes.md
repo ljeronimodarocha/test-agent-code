@@ -471,8 +471,24 @@ só memória (sem CPU → QoS Burstable cego para eviction/scheduling).
   já escolheu kind sem Helm).
 - (c) HPA no catalog (critério "escalar só o catalog" do ROADMAP §7 verificado só local).
 
-**Status:** **Aberto.** Tendência: (a) para CPU+securityContext na task 09; NetworkPolicy/
-HPA/PDB conforme custo/benefício registrado. Reabrir só com novo ADR.
+**Status:** **Resolvido** (Fase 11 / task 09). Decisão:
+- **(a) implementado — CPU + securityContext:** requests/limits de CPU nos 8 deployments
+  Java+UI (apps 250m/1000m, ui 50m/250m, infra mantem memoria so) + `securityContext`
+  `runAsNonRoot`/`runAsUser`/`allowPrivilegeEscalation:false`/`capabilities:drop ALL` em
+  todos os pods (Java UID 1000 verificado; nginx UID 101 com listen 8080 + pid /tmp +
+  chown dos dirs de cache/log). `imagePullPolicy: Always` + imagem canonica do registry
+  (interage com a armadilha do `:local` — ver D-026/task 14).
+- **(b) conscious gap — NetworkPolicy:** o CNI do kind é `kindnet` (sem Calico/Cilium),
+  que **não enforce NetworkPolicy** — um policy aqui seria no-op não verificável. O
+  namespace `estudo` já é dedicado (monO tenant, todos os services confiam entre si).
+  Reabrir só com um CNI policy-capable (multi-tenancy/ingress real).
+- **(b) conscious gap — PDB:** `replicas: 1` em tudo → PDB é quase moot (minAvailable=1
+  bloqueia drain do node; maxUnavailable não protege nada). Reabrir quando replicas>1.
+- **(b) conscious gap — HPA:** exige metrics-server (não implantado; D-010 escolheu kind
+  sem orquestração avançada). O critério "escalar só o catalog" do ROADMAP §7 já foi
+  verificado via load test da Fase 5 (ScaleCheck/k6), não via HPA.
+
+Reabrir só com novo ADR.
 
 ---
 
