@@ -72,7 +72,7 @@ com a realidade (RPCs reais, infra k8s, instruções de run).
 - [x] Docs-mestre sem deriva (RPCs reais, infra k8s, instruções de run no README).
 - [x] CI com timeouts/concurrency/lint/secret-scan; manifestos k8s validados.
 - [x] D-026 e D-027 fechados com ADR; D-028–D-033 resolvidos ou registrados.
-- [ ] MRs da Fase 10 e Fase 11 abertos/integrados (regra 9).
+- [x] MRs da Fase 10 e Fase 11 abertos/integrados (regra 9).
 
 ## Referências
 
@@ -85,7 +85,7 @@ com a realidade (RPCs reais, infra k8s, instruções de run).
 
 | # | Task | Depende de | Status |
 |---|---|---|---|
-| 01 | [Integrar a Fase 10 (MR empilhado no final)](tasks/01-integrar-fase-10.md) | 15 | pendente |
+| 01 | [Integrar a Fase 10 (MR empilhado no final)](tasks/01-integrar-fase-10.md) | 15 | concluída |
 | 02 | [Consistência dos docs-mestre](tasks/02-consistencia-docs.md) | — | concluída |
 | 03 | [Saga: publicação pós-commit (D-027)](tasks/03-saga-pos-commit.md) | — | concluída |
 | 04 | [Estoque atômico no catalog](tasks/04-estoque-atomico.md) | — | concluída |
@@ -99,4 +99,4 @@ com a realidade (RPCs reais, infra k8s, instruções de run).
 | 12 | [Flakiness do E2E (D-028)](tasks/12-e2e-flakiness.md) | 03, 05 | concluída |
 | 13 | [Higiene de CI (D-029, D-030)](tasks/13-ci-higiene.md) | — | concluída |
 | 14 | [Fechar D-026: registry canônico](tasks/14-registry-canonic.md) | — | concluída |
-| 15 | [Consolidação da fase + MRs](tasks/15-consolidacao.md) | todas | em-andamento |
+| 15 | [Consolidação da fase + MRs](tasks/15-consolidacao.md) | todas | concluída |
