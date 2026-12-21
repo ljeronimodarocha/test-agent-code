@@ -532,6 +532,25 @@ contra código antigo até limpar o cache.
 
 ---
 
+## D-035 — Payment: FAILED é terminal (retry com a mesma key não re-cobra)
+
+**Contexto:** Fase 11 / task 06. O payment-service é idempotente por `idempotency_key`
+(D-003 opcao (a)): uma key existente devolve a cobrança anterior **qualquer status**.
+A dúvida era se `FAILED` deve ser terminal (retry devolve o FAILED existente) ou se
+deve re-cobrar. O retry da saga só retenta `UNAVAILABLE` (GrpcRetry — erros de
+transporte); falhas de negócio (FAILED) não disparam retry hoje.
+
+**Opções:**
+- (a) **FAILED terminal:** retry com a mesma key devolve o FAILED existente, sem
+  re-cobrar. Consistente com a saga (só retenta UNAVAILABLE) e com a semântica de
+  idempotência do D-003 (a key pinuma uma única cobrança).
+- (b) FAILED re-tentável: re-cobrar com a mesma key (poderia aprovar depois), mas a
+  key deixa de pinumar uma cobrança única — quebra a idempotência do D-003.
+
+**Status:** **Resolvido** — opção (a). Documentado no javadoc do `PaymentService.charge`.
+
+---
+
 ## Questões abertas (sem opção definida)
 
 - Como simular atraso/falha aleatórios no gateway de pagamento de forma **reproduzível** nos testes?

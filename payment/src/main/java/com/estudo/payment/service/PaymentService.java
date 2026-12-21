@@ -47,29 +47,21 @@ public class PaymentService {
     }
 
     /**
-     * Charge idempotente (D-003 opcao (a)). Cada tentativa roda em uma
-     * transacao propria (TransactionTemplate). Em corrida — duas chamadas
-     * concorrentes com a mesma key — o UNIQUE (payments.idempotency_key) barra
-     * a duplicata; a segunda tentativa (nova transacao) reencontra a cobranca
-     * gravada pela concorrente e a devolve, sem duplicar (Fase 5 / Task 03).
-     *
-     * Observacao: apos o estouro do UNIQUE, a transacao do PostgreSQL fica
-     * "aborted" (comandos ignorados ate o fim do bloco) — por isso a re-leitura
-     * da corrida precisa de uma NOVA transacao, nao da mesma sessao poluida.
+     * Charge idempotente (D-003 opcao (a)). Fluxo (Fase 11 / task 06):
+     * 1. Leitura de idempotencia FORA de transacao: key ja existente -> devolve
+     *    a cobranca anterior SEM recobrar. FAILED e terminal (nao re-cobra): um
+     *    retry com a mesma key devolve o FAILED existente — consistente com a
+     *    saga que so retenta UNAVAILABLE (ver D-035).
+     * 2. Gateway externo SIMULADO (atraso + falha aleatorios) FORA da transacao
+     *    DB: o sleep (ate max-delay-ms=800) nao segura mais a conexao do pool
+     *    durante o atraso (antes rodava dentro da transacao aberta).
+     * 3. Persistencia em transacao propria (TransactionTemplate); o UNIQUE
+     *    (payments.idempotency_key) barra a duplicata em corrida — apos o
+     *    estouro, a transacao fica "aborted" e a re-leitura usa uma NOVA
+     *    leitura (auto-commit), devolvendo a cobranca gravada pela concorrente.
      */
     public ChargeResult charge(long orderId, BigDecimal amount, String idempotencyKey) {
-        try {
-            return transactionTemplate.execute(status -> chargeOnce(orderId, amount, idempotencyKey));
-        } catch (DataIntegrityViolationException e) {
-            log.info("[gateway] corrida na key={} — re lendo em nova transacao (UNIQUE barra a duplicata)",
-                    idempotencyKey);
-            return transactionTemplate.execute(status -> chargeOnce(orderId, amount, idempotencyKey));
-        }
-    }
-
-    /** Uma tentativa de cobranca, em transacao propria. */
-    private ChargeResult chargeOnce(long orderId, BigDecimal amount, String idempotencyKey) {
-        // Idempotencia (D-003 opcao (a)): key ja existente -> devolve sem cobrar de novo.
+        // 1. Idempotencia (D-003): key ja existente -> devolve sem cobrar de novo.
         var existing = paymentRepository.findByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
             log.info("[gateway] idempotente: key={} ja cobrada (payment {} {})",
@@ -77,7 +69,8 @@ public class PaymentService {
             return new ChargeResult(existing.get(), true);
         }
 
-        // Gateway externo simulado: atraso aleatorio + falha aleatoria.
+        // 2. Gateway externo simulado FORA da transacao DB (task 06): o atraso
+        //    aleatorio nao segura a conexao do pool durante o sleep.
         ThreadLocalRandom random = ThreadLocalRandom.current();
         long delay = random.nextLong(Math.max(1, maxDelayMs));
         sleep(delay);
@@ -86,8 +79,19 @@ public class PaymentService {
         log.info("[gateway] cobranca order={} amount={} delay={}ms -> {} (key={})",
                 orderId, amount, delay, status, idempotencyKey);
 
-        Payment payment = paymentRepository.save(new Payment(orderId, amount, status, idempotencyKey));
-        return new ChargeResult(payment, false);
+        // 3. Persistencia em transacao propria; UNIQUE barra duplicatas em corrida.
+        try {
+            return transactionTemplate.execute(tx ->
+                    new ChargeResult(paymentRepository.save(
+                            new Payment(orderId, amount, status, idempotencyKey)), false));
+        } catch (DataIntegrityViolationException e) {
+            log.info("[gateway] corrida na key={} — re lendo a cobranca da concorrente (UNIQUE barra a duplicata)",
+                    idempotencyKey);
+            return paymentRepository.findByIdempotencyKey(idempotencyKey)
+                    .map(p -> new ChargeResult(p, true))
+                    .orElseThrow(() -> new IllegalStateException(
+                            "corrida na key=" + idempotencyKey + " sem cobranca concorrente encontrada"));
+        }
     }
 
     public Payment get(long orderId) {

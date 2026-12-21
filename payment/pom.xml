@@ -87,6 +87,14 @@
       <artifactId>javax.annotation-api</artifactId>
       <version>1.3.2</version>
     </dependency>
+
+    <!-- Testes unitarios (Fase 11 / task 06): JUnit 5 + Mockito, sem contexto
+         Spring nem banco — idempotencia/FAILED-terminal do PaymentService. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
