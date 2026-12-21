@@ -40,34 +40,34 @@ Regras de ouro do estudo:
 ### 3.1 auth-service
 - Problema que resolve: login/cadastro centralizados (SSO), sem cada serviço reimplementar autenticação; escala de autenticação isolada.
 - Responsabilidade: registro, login, JWT (access/refresh), bcrypt, roles.
-- API (gRPC): Register, Login, Refresh, GetMe.
+- API (gRPC): Register, Login, Refresh, GetMe, ListUsers.
 - Dados: users (id, email, password_hash, role).
 
 ### 3.2 catalog-service
 - Problema que resolve: leitura pesada (produtos/busca) escala e cacheia sozinha; time de produto evolui sem tocar checkout.
 - Responsabilidade: CRUD de produtos/categorias, busca, estoque (reserva via gRPC do order).
-- API (gRPC): ListProducts, GetProduct, CreateProduct, UpdateProduct, ReserveStock.
+- API (gRPC): ListProducts, GetProduct, CreateProduct, UpdateProduct, DeleteProduct, ReserveStock, ReleaseStock.
 - Dados: products, categories, stock.
 - Extra didático: cache Redis + paginação.
 
 ### 3.3 cart-service
 - Problema que resolve: carga de escrita volátil (adicionar/remover itens) isolada; carrinho persistente por usuário; checkout desacoplado.
-- Responsabilidade: carrinho por user_id, adicionar/remover item, totalizar, snapshot ao converter em pedido.
-- API (gRPC): GetCart, AddItem, RemoveItem, Checkout (chama order via gRPC).
+- Responsabilidade: carrinho por user_id, adicionar/remover item, totalizar (snapshot/checkout orquestrado no gateway — D-025).
+- API (gRPC): GetCart, AddItem, RemoveItem, ClearCart, Checkout (stub — orquestração no gateway, D-025).
 - Dados: carts, cart_items.
 - Extra didático: cleanup de carrinhos abandonados (jobs/TTL).
 
 ### 3.4 order-service (orquestrador da saga)
 - Problema que resolve: máquina de estados do pedido isolada; falha de pagamento não corrompe pedidos; auditoria/histórico.
 - Responsabilidade: criar pedido (pending), orquestrar saga: ReserveStock (catalog) → Charge (payment) → confirmar/cancelar.
-- API (gRPC): CreateOrder, GetOrder, ListOrders, CancelOrder.
+- API (gRPC): CreateOrder, GetOrder, ListOrders, ListAllOrders, ConfirmOrder, CancelOrder.
 - Dados: orders, order_items, order_events.
 - Eventos: publica order.created/confirmed/cancelled; consome resultado do payment.
 
 ### 3.5 payment-service
 - Problema que resolve: cobrança isolada (idempotência, retries, estorno); só ele conhece o gateway de pagamento; retry não duplica cobrança.
 - Responsabilidade: cobrar (simulado), idempotency key no proto, estorno em cancelamento.
-- API (gRPC): Charge, GetPayment, Refund.
+- API (gRPC): Charge, GetPayment, Refund, ListPayments.
 - Dados: payments (id, order_id, amount, status, idempotency_key).
 - Extra didático: gateway externo com atraso/falha aleatórios → ensina deadline/retry/timeout do gRPC.
 

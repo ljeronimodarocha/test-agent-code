@@ -14,7 +14,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Construir o monólito completo e depois extrair (mais realista, mais tempo).
 - (b) Pular o monólito e ir direto aos serviços (mais rápido, perde a dor visceral).
 
-**Status:** Aberto. Plano mestre escolheu (a). Vale discutir se o tempo da Fase 1 se paga na prática.
+**Status:** Resolvido. A opção (a) foi implementada: o monólito foi construído (Fase 1) e extraído gradualmente (Fases 2–3). A dor foi registrada na prática (D-008) e cada dor mapeada ao serviço que a resolve — o tempo da Fase 1 se pagou.
 
 ---
 
@@ -86,7 +86,7 @@ Registro de dúvidas, trade-offs e questões abertas. Formato por entrada: **con
 - (a) Manter a API estática (mínimo de mudança; lab simples; a decisão de extração fica para a Fase 2).
 - (b) Transformar em componente instanciado com configuração injetada (prepara a extração para o auth-service, mas aumenta o escopo do lab).
 
-**Status:** Aberto. Tendência: (a) para a Fase 7 (só reorganiza/otimiza, preservando a API atual); decidir (b) antes da Fase 2, quando o auth-service for extraído.
+**Status:** Resolvido. A opção (b) materializou-se na extração real: o auth-service emite/valida com TokenService instanciado e configuração própria, e o gateway usa `TokenService` como `@Component` (`gateway/.../security/TokenService.java`). A Fase 7 reorganizou/otimizou o jwt-lab preservando a API estática do lab; a decisão (b) ficou resolvida na Fase 2 (extração do auth-service).
 
 ---
 

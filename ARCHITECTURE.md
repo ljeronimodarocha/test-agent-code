@@ -29,11 +29,11 @@ Domínio: loja (e-commerce) simplificada. Monólito de referência (Fase 1) é e
 
 | Serviço | Responsabilidade | API gRPC | Dados (Postgres próprio) | Eventos |
 |---|---|---|---|---|
-| **auth-service** | Registro, login, JWT (access/refresh), bcrypt, roles | Register, Login, Refresh, GetMe | `users` (id, email, password_hash, role) | — |
-| **catalog-service** | CRUD de produtos/categorias, busca, reserva de estoque | ListProducts, GetProduct, CreateProduct, UpdateProduct, ReserveStock | `products`, `categories`, `stock` | — |
-| **cart-service** | Carrinho por `user_id`: adicionar/remover itens, totalizar, snapshot ao converter em pedido | GetCart, AddItem, RemoveItem, Checkout (chama order via gRPC) | `carts`, `cart_items` | — |
-| **order-service** (orquestrador da saga) | Criar pedido (pending); orquestrar saga: ReserveStock → Charge → confirmar/cancelar | CreateOrder, GetOrder, ListOrders, CancelOrder | `orders`, `order_items`, `order_events` | Publica `order.created`, `order.confirmed`, `order.cancelled`; chama o payment via **Charge síncrono gRPC** (idempotente), não consome evento do payment |
-| **payment-service** | Cobrança simulada com idempotency key; estorno em cancelamento | Charge, GetPayment, Refund | `payments` (id, order_id, amount, status, idempotency_key) | — |
+| **auth-service** | Registro, login, JWT (access/refresh), bcrypt, roles | Register, Login, Refresh, GetMe, ListUsers | `users` (id, email, password_hash, role) | — |
+| **catalog-service** | CRUD de produtos/categorias, busca, reserva de estoque | ListProducts, GetProduct, CreateProduct, UpdateProduct, DeleteProduct, ReserveStock, ReleaseStock | `products`, `categories`, `stock` | — |
+| **cart-service** | Carrinho por `user_id`: adicionar/remover itens, totalizar | GetCart, AddItem, RemoveItem, ClearCart, Checkout (stub — orquestração no gateway, D-025) | `carts`, `cart_items` | — |
+| **order-service** (orquestrador da saga) | Criar pedido (pending); orquestrar saga: ReserveStock → Charge → confirmar/cancelar | CreateOrder, GetOrder, ListOrders, ListAllOrders, ConfirmOrder, CancelOrder | `orders`, `order_items`, `order_events` | Publica `order.created`, `order.confirmed`, `order.cancelled`; chama o payment via **Charge síncrono gRPC** (idempotente), não consome evento do payment |
+| **payment-service** | Cobrança simulada com idempotency key; estorno em cancelamento | Charge, GetPayment, Refund, ListPayments | `payments` (id, order_id, amount, status, idempotency_key) | — |
 | **notification-service** | Consumir eventos e "enviar" notificação simulada (log/console) | ListNotifications (histórico) | `notifications` (id, event_type, payload, status) | Consome `order.confirmed`, `order.cancelled`... |
 
 > Nota (Fase 10 / D-025): o RPC `GetMe` existe no contrato do auth-service, mas o gateway
@@ -75,9 +75,9 @@ Extras didáticos por serviço:
 
 ## 7. Critérios de sucesso da arquitetura
 
-- `docker compose up` sobe tudo e cada serviço responde sozinho.
+- `docker compose up` sobe a **infra** (RabbitMQ + Postgres por serviço + Redis); os serviços/apps rodam no Kubernetes (kind) e cada um responde sozinho.
 - Fluxo completo: registrar → carrinho → checkout → pagamento → notificação.
 - Falha proposital no payment → order volta a pending/cancelled (saga compensa).
-- Nenhum serviço acessa banco do vizinho (verificável no compose).
-- Escalar só o catalog (`docker compose up --scale`) sem mexer nos outros.
+- Nenhum serviço acessa banco do vizinho (verificável no compose/k8s: 1 banco por serviço).
+- Escalar só o catalog (réplicas no k8s) sem mexer nos outros.
 - gRPC com deadline configurado em todas as chamadas entre serviços.

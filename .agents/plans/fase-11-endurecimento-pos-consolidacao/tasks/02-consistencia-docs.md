@@ -1,7 +1,7 @@
 # Task 02 — Consistência dos docs-mestre
 
 **Plano:** `.agents/plans/fase-11-endurecimento-pos-consolidacao/plano.md`
-**Status:** pendente
+**Status:** concluída
 **Dependências:** —
 
 ## Objetivo
@@ -39,16 +39,38 @@ de discussões resolvidas na prática e árvore do `AGENTS.md` completa.
 
 ## Critérios de aceitação
 
-- [ ] Nenhuma tabela de RPCs omite RPCs existentes nos protos (`grep "rpc "` nos protos).
-- [ ] Nenhum doc descreve compose como runtime dos serviços (realidade: k8s).
-- [ ] README tem instruções de run (kind + manifests + pipeline + harness).
-- [ ] D-001/D-007 com status Resolvido; árvore do AGENTS.md reflete o repo real.
-- [ ] Cabeçalho do compose e comentário do smoke.spec atualizados.
+- [x] Nenhuma tabela de RPCs omite RPCs existentes nos protos (`grep "rpc "` nos protos).
+- [x] Nenhum doc descreve compose como runtime dos serviços (realidade: k8s).
+- [x] README tem instruções de run (kind + manifests + pipeline + harness).
+- [x] D-001/D-007 com status Resolvido; árvore do AGENTS.md reflete o repo real.
+- [x] Cabeçalho do compose e comentário do smoke.spec atualizados.
 
 ## Notas
 
-- Verificação dos RPCs reais: `grep "rpc " */src/main/proto/*.proto` (auth, catalog,
-  cart, order, payment, notification + cópias em monolith/gateway).
-- A Fase 10 / Task 02 já atualizou parte dos docs (README/ROADMAP/ARCHITECTURE/
-  visao-geral) — esta task corrige o que ficou de fora (RPCs, linha 15 do visao-geral,
-  critérios obsoletos, árvore do AGENTS).
+**Evidências (validado):**
+- RPCs reais conferidos com `grep "rpc " */src/main/proto/*.proto` (dono): auth += `ListUsers`;
+  catalog += `DeleteProduct`+`ReleaseStock`; cart += `ClearCart` (Checkout = stub); order +=
+  `ListAllOrders`+`ConfirmOrder`; payment += `ListPayments`. Tabelas de `ARCHITECTURE.md` §3
+  (linhas 32-36) e `ROADMAP.md` §3 (linhas 43, 49, 55-56, 63, 70) atualizadas; cart agora
+  descreve "Checkout (stub — orquestração no gateway, D-025)" (alinhado à nota §3 e D-025).
+- Infra k8s: `visao-geral.md` linha 15 (infra-only + kind) e critérios de sucesso (linhas
+  49-53) + tabela do roteiro (+Fase 11) atualizados; `ARCHITECTURE.md` §7 (linhas 78-82)
+  alinhado ao ROADMAP §7 (compose = infra, apps no kind, escala por réplicas). `grep` de
+  resíduo "sobe tudo / 6 serviços + RabbitMQ" → nenhum (exceto o já corrigido).
+- `README.md`: nova seção "Rodar a stack localmente" (kind + `docker compose up -d` +
+  `kubectl apply -f k8s/` + `ci/pipeline.sh catalog`) + comandos do harness no bloco de
+  Testes E2E (`stack.sh up/down`, `npx playwright test`).
+- `discussoes.md`: D-001 (linha 17) e D-007 (linha 89) → **Resolvido** com evidência das
+  Fases 1-3 (monólito construído/extraído; TokenService instanciado `@Component` no gateway).
+- `AGENTS.md` §3: árvore completa — raiz agora lista README.md, docker-compose.yml, pom.xml,
+  .gitignore, .github/workflows/, .tools/, ci/, k8s/, serviços (auth..gateway), monolith/,
+  labs (grpc/jwt/rabbitmq), e2e/, ui/; `.agents/` += README.md + load-tests/ (ScaleCheck.java,
+  fase-5-load-catalog.js). Verificado com `ls .agents/` (README.md, docs, load-tests, plans).
+- `docker-compose.yml` cabeçalho (linhas 1-4): descreve o estado atual (infra-only, já
+  expandido — ADR-004; Postgres por serviço 5432 monolito + 5433-5438 serviços; apps no kind).
+- `e2e/specs/smoke.spec.ts` (linhas 3-10): comentário desatualizado corrigido — as specs do
+  plano já existem (4 api + 3 browser da Fase 9).
+
+- A Fase 10 / Task 02 já atualizou parte dos docs (README/ROADMAP/ARCHITECTURE/visao-geral)
+  — esta task corrigiu o que ficou de fora (RPCs admin, linha 15 + critérios do visao-geral,
+  §7 do ARCHITECTURE, árvore do AGENTS, cabeçalho do compose, D-001/D-007, smoke.spec).

@@ -38,12 +38,27 @@ test-agent-code/
 ├── AGENTS.md                     # este arquivo — regras de trabalho
 ├── ROADMAP.md                    # plano mestre (fonte das decisões fechadas)
 ├── ARCHITECTURE.md               # arquitetura-alvo do estudo
+├── README.md                     # guia de entrada (build, serviços, UI, E2E, fluxo de trabalho)
+├── docker-compose.yml            # infra-only: RabbitMQ + Postgres por serviço + Redis
+├── pom.xml                       # mono-repo Maven — um módulo por serviço
+├── .gitignore
+├── .github/workflows/            # CI por serviço (ci-per-service.yml)
+├── .tools/                       # JDK/Maven/kind/kubectl locais (gitignored) + env.sh
+├── ci/                           # pipeline.sh, affected-services.sh, check-protos.sh
+├── k8s/                          # manifests: namespace, secret, infra, apps, observabilidade, ui
+├── auth/ catalog/ cart/ order/ payment/ notification/ gateway/   # serviços (módulos Maven)
+├── monolith/                     # monólito de referência (Fase 1)
+├── grpc-lab/ jwt-lab/ rabbitmq-lab/   # labs das Fundações (Fase 0)
+├── e2e/                          # testes E2E Playwright (Fases 8/9) + harness/
+├── ui/                           # SPA React+Vite+TS (Fase 9)
 └── .agents/                      # pasta padrão para arquivos que auxiliam o desenvolvimento guiado por IA
+    ├── README.md                 # índice da pasta .agents/
     ├── docs/                     # documentação, discussões e escolhas técnicas
     │   ├── README.md             # índice dos docs
     │   ├── visao-geral.md        # visão geral, escopo e critérios de sucesso
     │   ├── discussoes.md         # trade-offs, dúvidas e questões abertas
     │   └── decisoes-tecnicas.md  # ADRs — decisões fechadas
+    ├── load-tests/               # ScaleCheck.java (escala do catalog), fase-5-load-catalog.js (k6)
     └── plans/                    # um plano por fase; cada plano tem pasta tasks/
         ├── fase-0-fundacoes/
         │   ├── plano.md
